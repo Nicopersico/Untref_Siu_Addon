@@ -79,4 +79,106 @@ describe("PlanDeEstudio", () => {
     expect(planVacioOrdenado.obtenerMaterias()).toEqual([]);
     expect(planVacioOrdenado.obtenerAgrupamientos()).toEqual([]);
   });
+
+  test.each([
+    ["Optativas Área A", 1, 2, 0, 1, 0, "Cumplido (1/1)"],
+    ["Optativas Área B", 2, 3, 0, 2, 0, "Cumplido (2/2)"],
+    ["Optativas Área C", 2, 1, 1, 1, 1, "En progreso (1/2)"],
+    ["Optativas Área D", 1, 0, 0, 0, 0, "Pendiente (0/1)"],
+    ["Optativas Área E", 1, 1, 1, 1, 0, "Cumplido (1/1)"],
+  ])(
+    "deberia contabilizar para '%s' con %i requeridas (%i aprobadas reales, %i regularizadas reales) -> %i aprobadas, %i regularizadas y estado '%s'",
+    (
+      nombreGrupo,
+      requeridas,
+      aprobadasReales,
+      regularizadasReales,
+      aprobadasEsperadas,
+      regularizadasEsperadas,
+      estadoEsperado,
+    ) => {
+      const materias: Materia[] = [];
+      for (let i = 0; i < aprobadasReales; i++) {
+        materias.push(new Materia(`Aprobada ${i + 1}`, 3, 1, "Examen"));
+      }
+      for (let i = 0; i < regularizadasReales; i++) {
+        materias.push(new Materia(`Regularizada ${i + 1}`, 3, 1, "Regularidad"));
+      }
+
+      const agrupamiento = new PlanDeEstudio(
+        materias,
+        [],
+        nombreGrupo,
+        requeridas,
+      );
+
+      expect(agrupamiento.obtenerCantidadAprobadasContabilizadas()).toBe(
+        aprobadasEsperadas,
+      );
+      expect(agrupamiento.obtenerCantidadRegularizadasContabilizadas()).toBe(
+        regularizadasEsperadas,
+      );
+      expect(agrupamiento.obtenerEstadoCumplimiento()).toBe(estadoEsperado);
+    },
+  );
+
+  test("deberia contabilizar todas las materias aprobadas cuando el agrupamiento no tiene regla de cumplimiento", () => {
+    const agrupamientoSinRegla = new PlanDeEstudio(
+      [
+        new Materia("Extracurricular 1", 1, 1, "Examen"),
+        new Materia("Extracurricular 2", 1, 2, "Examen"),
+      ],
+      [],
+      "Actividades Extracurriculares",
+      0,
+    );
+
+    const plan = new PlanDeEstudio([], [agrupamientoSinRegla]);
+
+    expect(plan.obtenerMateriasAprobadas()).toHaveLength(2);
+  });
+
+  test("deberia generar el informe total de aprobadas y regularizadas con sus porcentajes y listado detallado", () => {
+    const obligatorias = [
+      new Materia("Obligatoria 1", 1, 1, "Examen"),
+      new Materia("Obligatoria 2", 1, 2, "Examen"),
+      new Materia("Obligatoria 3", 2, 1, "Regularidad"),
+      new Materia("Obligatoria 4", 2, 2, ""),
+    ];
+    const optativasAreaA = new PlanDeEstudio(
+      [
+        new Materia("Optativa A1", 3, 1, "Examen"),
+        new Materia("Optativa A2", 3, 2, "Examen"),
+        new Materia("Optativa A3", 3, 2, ""),
+      ],
+      [],
+      "Optativas Área A",
+      1,
+    );
+    const optativasAreaB = new PlanDeEstudio(
+      [
+        new Materia("Optativa B1", 4, 1, "Regularidad"),
+        new Materia("Optativa B2", 4, 2, ""),
+      ],
+      [],
+      "Optativas Área B",
+      1,
+    );
+
+    const plan = new PlanDeEstudio(obligatorias, [
+      optativasAreaA,
+      optativasAreaB,
+    ]);
+
+    expect(plan.obtenerResumenAprobadas()).toBe("APROBADAS: 3 de 6 (50%)");
+    expect(plan.obtenerResumenRegularizadas()).toBe(
+      "REGULARIZADAS: 2 de 6 (83.3%)",
+    );
+    expect(
+      plan.obtenerMateriasAprobadas().map((m) => m.obtenerNombre()),
+    ).toEqual(["Obligatoria 1", "Obligatoria 2", "Optativa A1"]);
+    expect(
+      plan.obtenerMateriasRegularizadas().map((m) => m.obtenerNombre()),
+    ).toEqual(["Obligatoria 3", "Optativa B1"]);
+  });
 });
