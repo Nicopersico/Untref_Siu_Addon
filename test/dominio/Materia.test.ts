@@ -40,4 +40,20 @@ describe("Materia", () => {
       expect(segunda.compararCon(primera)).toBeGreaterThan(0);
     },
   );
+
+  test.each([
+    ["Examen", true, false],
+    ["Regularidad", false, true],
+    ["EnCurso", false, false],
+    ["", false, false],
+  ])(
+    "deberia identificar si la materia con origen '%s' esta aprobada (%s) o regularizada (%s)",
+    (origen, aprobadaEsperada, regularizadaEsperada) => {
+      const materia = new Materia("Base de Datos (1717)", 3, 1, origen);
+
+      expect(materia.obtenerOrigen()).toBe(origen);
+      expect(materia.estaAprobada()).toBe(aprobadaEsperada);
+      expect(materia.estaRegularizada()).toBe(regularizadaEsperada);
+    },
+  );
 });
