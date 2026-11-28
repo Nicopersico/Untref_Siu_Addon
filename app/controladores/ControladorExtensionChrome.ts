@@ -515,11 +515,25 @@ export class ControladorExtensionChrome {
 
     return `
       <div style="margin-bottom: 20px;">
-        <h4 style="margin: 0 0 10px 0;">Diagrama de materias</h4>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 0 10px 0;">
+          <h4 style="margin: 0;">Diagrama de materias</h4>
+          ${this.construirHtmlLeyendaColores()}
+        </div>
         <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; align-items: stretch;">
           ${htmlAnios}
         </div>
         ${htmlGruposIndependientes}
+      </div>
+    `;
+  }
+
+  private construirHtmlLeyendaColores(): string {
+    return `
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px;">
+        <span style="border: 1px solid #81c784; border-radius: 4px; background-color: #e8f5e9; color: #1b5e20; padding: 2px 8px; font-weight: 600;">Aprobada</span>
+        <span style="border: 1px solid #64b5f6; border-radius: 4px; background-color: #e3f2fd; color: #0d47a1; padding: 2px 8px; font-weight: 600;">Regularizada</span>
+        <span style="border: 1px solid #ffd54f; border-radius: 4px; background-color: #fff9c4; color: #7f6000; padding: 2px 8px; font-weight: 600;">En curso</span>
+        <span style="border: 1px solid #d0d7de; border-radius: 4px; background-color: #fafafa; color: #333333; padding: 2px 8px;">Pendiente</span>
       </div>
     `;
   }
