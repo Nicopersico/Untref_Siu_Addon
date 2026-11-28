@@ -452,9 +452,6 @@ export class ControladorExtensionChrome {
   private construirHtmlPanelMetricas(plan: PlanDeEstudio): string {
     const resumenAprobadas = plan.obtenerResumenAprobadas();
     const resumenRegularizadas = plan.obtenerResumenRegularizadas();
-    const htmlGrupos = this.construirHtmlCumplimientoGrupos(
-      plan.obtenerAgrupamientos(),
-    );
     const htmlListadoAprobadas = this.construirHtmlListaMaterias(
       plan.obtenerMateriasAprobadas(),
     );
@@ -476,7 +473,6 @@ export class ControladorExtensionChrome {
             ${textoBoton}
           </button>
         </div>
-        ${htmlGrupos}
         <details style="margin-top: 8px;">
           <summary style="cursor: pointer; font-weight: bold;">Ver listado detallado de materias aprobadas y regularizadas</summary>
           <div style="display: flex; gap: 24px; flex-wrap: wrap; margin-top: 8px;">
@@ -744,24 +740,6 @@ export class ControladorExtensionChrome {
       texto: "#333333",
       pesoFuente: "normal",
     };
-  }
-
-  private construirHtmlCumplimientoGrupos(
-    agrupamientos: ReadonlyArray<PlanDeEstudio>,
-  ): string {
-    if (agrupamientos.length === 0) {
-      return "";
-    }
-
-    const items = agrupamientos
-      .filter((grupo) => grupo.obtenerCantidadRequerida() > 0)
-      .map(
-        (grupo) =>
-          `<span class="badge" style="margin-right: 8px; margin-top: 4px;">${grupo.obtenerNombre()}: ${grupo.obtenerEstadoCumplimiento()}</span>`,
-      )
-      .join("");
-
-    return items.length > 0 ? `<div style="margin-top: 4px;">${items}</div>` : "";
   }
 
   private construirHtmlListaMaterias(
