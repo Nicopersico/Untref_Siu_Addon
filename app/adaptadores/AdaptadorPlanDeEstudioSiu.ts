@@ -13,7 +13,16 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly PATRON_TABLA_ACORDEON =
     /<div\s+[^>]*class="[^"]*\bjs-optativas\b[^"]*"[^>]*>[\s\S]*?<\/div>/g;
   private static readonly PATRON_FILA_MATERIA =
-    /<tr class="materia">\s*<td>([\s\S]*?)<\/td>\s*<td>[\s\S]*?<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>(?:\s*<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>)?/g;
+    /<tr class="materia">\s*<td>([\s\S]*?)<\/td>\s*<td>[\s\S]*?<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>(?:\s*<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>)?([\s\S]*?)<\/tr>/g;
+  private static readonly PATRON_ID_CORRELATIVAS =
+    /\bver_correlatividades\b[^>]*data-elemento="([^"]+)"/;
+  private static readonly PATRON_CELDA_CORRELATIVA_SIU =
+    /<td\s+[^>]*class="[^"]*\btd-mat-req\b[^"]*"[^>]*>([\s\S]*?)<\/td>(?:\s*<td\s+[^>]*class="[^"]*\btd-mat-cond\b[^"]*"[^>]*>([\s\S]*?)<\/td>)?/g;
+  private static readonly PATRON_ITEM_CORRELATIVA =
+    /<li\s+[^>]*data-correlativa="true"[^>]*data-estado="([^"]*)"[^>]*>([\s\S]*?)<\/li>/g;
+  private static readonly ESTADO_APROBADA = "Aprobada";
+  private static readonly ORIGEN_EXAMEN = "Examen";
+  private static readonly ANIO_CORRELATIVA_POR_DEFECTO = 1;
   private static readonly PATRON_ETIQUETAS_HTML = /<[^>]+>/g;
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
   private static readonly PATRON_NUMERO_CUATRIMESTRE = /(\d+)/;
@@ -24,6 +33,7 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly INDICE_SEGUNDO_GRUPO = 2;
   private static readonly INDICE_TERCER_GRUPO = 3;
   private static readonly INDICE_CUARTO_GRUPO = 4;
+  private static readonly INDICE_QUINTO_GRUPO = 5;
   private static readonly CUATRIMESTRE_POR_DEFECTO = 1;
   private static readonly CANTIDAD_REQUERIDA_POR_DEFECTO = 0;
   private static readonly BASE_DECIMAL = 10;
@@ -44,6 +54,28 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
     const agrupamientos = await this.extraerAgrupamientosDesdeHtml(contenidoHtml);
 
     return new PlanDeEstudio(materiasPrincipales, agrupamientos);
+  }
+
+  public async obtenerCorrelativasDeMateria(
+    materia: Materia,
+  ): Promise<ReadonlyArray<Materia>> {
+    if (materia.tieneCorrelativas()) {
+      return materia.obtenerCorrelativas();
+    }
+
+    const idElemento = materia.obtenerIdElemento();
+    if (
+      idElemento.length === 0 ||
+      !this.puertoOptativas.obtenerHtmlCorrelativasPorElemento
+    ) {
+      return [];
+    }
+
+    const respuestaCruda =
+      await this.puertoOptativas.obtenerHtmlCorrelativasPorElemento(idElemento);
+    const htmlDesempaquetado = this.extraerContenidoDeOnArrival(respuestaCruda);
+
+    return this.extraerCorrelativasDesdeHtml(htmlDesempaquetado);
   }
 
   private eliminarTablasDeAcordeones(contenidoHtml: string): string {
@@ -196,8 +228,102 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_CUARTO_GRUPO] ??
       AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
     const origen = this.limpiarTextoHtml(origenCrudo);
+    const restoFilaHtml =
+      coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_QUINTO_GRUPO] ??
+      AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+    const idElemento = this.extraerIdElementoCorrelativas(restoFilaHtml);
 
-    return new Materia(nombre, anio, cuatrimestre, origen);
+    return new Materia(nombre, anio, cuatrimestre, origen, idElemento);
+  }
+
+  private extraerIdElementoCorrelativas(restoFilaHtml: string): string {
+    const coincidencia =
+      AdaptadorPlanDeEstudioSiu.PATRON_ID_CORRELATIVAS.exec(restoFilaHtml);
+    if (!coincidencia) {
+      return AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+    }
+
+    return coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_PRIMER_GRUPO].trim();
+  }
+
+  private extraerCorrelativasDesdeHtml(
+    fragmentoHtml: string,
+  ): ReadonlyArray<Materia> {
+    const correlativasPorItem =
+      this.extraerCorrelativasDesdeItems(fragmentoHtml);
+    if (correlativasPorItem.length > 0) {
+      return correlativasPorItem;
+    }
+
+    return this.extraerCorrelativasDesdeTablaSiu(fragmentoHtml);
+  }
+
+  private extraerCorrelativasDesdeItems(
+    fragmentoHtml: string,
+  ): ReadonlyArray<Materia> {
+    const correlativas: Materia[] = [];
+    const nombresVistos = new Set<string>();
+    const expresionItem = this.crearExpresionGlobal(
+      AdaptadorPlanDeEstudioSiu.PATRON_ITEM_CORRELATIVA,
+    );
+
+    let coincidencia = expresionItem.exec(fragmentoHtml);
+    while (coincidencia !== null) {
+      const estado = this.limpiarTextoHtml(
+        coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_PRIMER_GRUPO],
+      );
+      const nombre = this.limpiarTextoHtml(
+        coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_SEGUNDO_GRUPO],
+      );
+      if (nombre.length > 0 && !nombresVistos.has(nombre)) {
+        nombresVistos.add(nombre);
+        const origen =
+          estado === AdaptadorPlanDeEstudioSiu.ESTADO_APROBADA
+            ? AdaptadorPlanDeEstudioSiu.ORIGEN_EXAMEN
+            : AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+        correlativas.push(
+          new Materia(
+            nombre,
+            AdaptadorPlanDeEstudioSiu.ANIO_CORRELATIVA_POR_DEFECTO,
+            AdaptadorPlanDeEstudioSiu.CUATRIMESTRE_POR_DEFECTO,
+            origen,
+          ),
+        );
+      }
+      coincidencia = expresionItem.exec(fragmentoHtml);
+    }
+
+    return correlativas;
+  }
+
+  private extraerCorrelativasDesdeTablaSiu(
+    fragmentoHtml: string,
+  ): ReadonlyArray<Materia> {
+    const correlativas: Materia[] = [];
+    const nombresVistos = new Set<string>();
+    const expresionCelda = this.crearExpresionGlobal(
+      AdaptadorPlanDeEstudioSiu.PATRON_CELDA_CORRELATIVA_SIU,
+    );
+
+    let coincidencia = expresionCelda.exec(fragmentoHtml);
+    while (coincidencia !== null) {
+      const nombre = this.limpiarTextoHtml(
+        coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_PRIMER_GRUPO],
+      );
+      if (nombre.length > 0 && !nombresVistos.has(nombre)) {
+        nombresVistos.add(nombre);
+        correlativas.push(
+          new Materia(
+            nombre,
+            AdaptadorPlanDeEstudioSiu.ANIO_CORRELATIVA_POR_DEFECTO,
+            AdaptadorPlanDeEstudioSiu.CUATRIMESTRE_POR_DEFECTO,
+          ),
+        );
+      }
+      coincidencia = expresionCelda.exec(fragmentoHtml);
+    }
+
+    return correlativas;
   }
 
   private extraerNumeroCuatrimestre(textoPeriodo: string): number {

@@ -40,4 +40,68 @@ describe("Programa", () => {
       agrupamientos[0].obtenerMaterias().map((m) => m.obtenerNombre()),
     ).toEqual(["Taller Optativo A (1901)", "Taller Optativo B (1902)"]);
   });
+
+  test("deberia consultar las correlativas de una materia sincronizando su estado de aprobacion con el plan y reutilizando la cache en consultas posteriores", async () => {
+    const algoritmos = new Materia(
+      "Algoritmos y Programación I (001)",
+      1,
+      1,
+      "Examen",
+      "101",
+    );
+    const basesDeDatos = new Materia(
+      "Bases de Datos (003)",
+      2,
+      1,
+      "",
+      "103",
+    );
+    const ingenieriaSoftware = new Materia(
+      "Ingeniería de Software (004)",
+      3,
+      1,
+      "",
+      "104",
+    );
+
+    const plan = new PlanDeEstudio([
+      algoritmos,
+      basesDeDatos,
+      ingenieriaSoftware,
+    ]);
+
+    let llamadasAlPuerto = 0;
+    const puertoStub: PuertoPlanDeEstudio = {
+      obtenerPlanDesdeHtml: async () => plan,
+      obtenerCorrelativasDeMateria: async () => {
+        llamadasAlPuerto++;
+        return [
+          new Materia("Algoritmos y Programación I (001)", 1, 1, ""),
+          new Materia("Bases de Datos (003)", 1, 1, ""),
+        ];
+      },
+    };
+
+    const programa = new Programa(puertoStub);
+    const planConsultado = await programa.consultarPlanDeEstudio("<html></html>");
+
+    const primeraConsulta = await programa.consultarCorrelativasDeMateria(
+      planConsultado,
+      "Ingeniería de Software",
+    );
+    expect(llamadasAlPuerto).toBe(1);
+    expect(primeraConsulta.map((c) => c.obtenerNombre())).toEqual([
+      "Algoritmos y Programación I (001)",
+      "Bases de Datos (003)",
+    ]);
+    expect(primeraConsulta[0].estaAprobada()).toBe(true);
+    expect(primeraConsulta[1].estaAprobada()).toBe(false);
+
+    const segundaConsulta = await programa.consultarCorrelativasDeMateria(
+      planConsultado,
+      "Ingeniería de Software",
+    );
+    expect(llamadasAlPuerto).toBe(1);
+    expect(segundaConsulta).toEqual(primeraConsulta);
+  });
 });

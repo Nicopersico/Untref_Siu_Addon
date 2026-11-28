@@ -102,4 +102,46 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
     ]);
     expect(agrupamientos[0].obtenerMaterias()[0].estaAprobada()).toBe(true);
   });
+
+  test("deberia extraer el data-elemento del boton ver_correlatividades y parsear las materias correlativas sin duplicados desde la respuesta de SIU Guarani", async () => {
+    const htmlTabla = `<table class="table" summary="Materias"><tbody><tr class="materia"><td> Base de Datos (1717)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td><td>Aprobado (Aprobado)</td><td>Regularidad</td><td>4.00</td><td></td><td class="centrado"><a class="btn btn-info btn-mini ver_correlatividades" data-completo="false" data-elemento="1570" data-elemento-padre="">Ver</a></td></tr><tr class="correlatividades"></tr><tr class="materia"><td> Álgebra I (1702)</td><td>Materia</td><td>1</td><td>1er Cuatrimestre</td><td>4 (Aprobado)</td><td>Examen</td><td>4.00</td><td></td><td class="centrado"></td></tr><tr class="correlatividades"></tr></tbody></table>`;
+
+    const respuestaCorrelativasJson = JSON.stringify({
+      cod: 1,
+      cont: `
+        <table class="table table-bordered table-condensed table-correlativas">
+          <tbody>
+            <tr><td class="td-mat-req">Algoritmos y Programación I (1701)</td><td class="td-mat-cond">Regularizada</td></tr>
+            <tr><td class="td-mat-req">Matemática Discreta (1703)</td><td class="td-mat-cond">Aprobada</td></tr>
+            <tr><td class="td-mat-req">Algoritmos y Programación I (1701)</td><td class="td-mat-cond">Aprobada</td></tr>
+          </tbody>
+        </table>
+      `,
+    });
+
+    const adaptador = new AdaptadorPlanDeEstudioSiu({
+      obtenerHtmlOptativasPorElemento: async () => "",
+      obtenerHtmlCorrelativasPorElemento: async (idElemento: string) =>
+        idElemento === "1570" ? respuestaCorrelativasJson : "",
+    });
+
+    const plan = await adaptador.obtenerPlanDesdeHtml(htmlTabla);
+    const materias = plan.obtenerMaterias();
+
+    expect(materias[0].obtenerIdElemento()).toBe("1570");
+    expect(materias[1].obtenerIdElemento()).toBe("");
+
+    const correlativasBaseDatos = await adaptador.obtenerCorrelativasDeMateria(
+      materias[0],
+    );
+    expect(correlativasBaseDatos.map((c) => c.obtenerNombre())).toEqual([
+      "Algoritmos y Programación I (1701)",
+      "Matemática Discreta (1703)",
+    ]);
+
+    const correlativasAlgebra = await adaptador.obtenerCorrelativasDeMateria(
+      materias[1],
+    );
+    expect(correlativasAlgebra).toEqual([]);
+  });
 });
