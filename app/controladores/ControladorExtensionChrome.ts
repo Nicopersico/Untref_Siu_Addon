@@ -58,6 +58,7 @@ export class ControladorExtensionChrome {
     "IV",
     "V",
   ];
+  private static readonly ORIGEN_EN_CURSO = "EnCurso";
   private static readonly PATRON_NOMBRE_Y_CODIGO = /^(.*?)\s*(\([^()]+\))$/;
 
   private ejecutando = false;
@@ -730,6 +731,17 @@ export class ControladorExtensionChrome {
         borde: "#64b5f6",
         fondo: "#e3f2fd",
         texto: "#0d47a1",
+        pesoFuente: "600",
+      };
+    }
+
+    if (
+      materia.obtenerOrigen() === ControladorExtensionChrome.ORIGEN_EN_CURSO
+    ) {
+      return {
+        borde: "#ffd54f",
+        fondo: "#fff9c4",
+        texto: "#7f6000",
         pesoFuente: "600",
       };
     }
