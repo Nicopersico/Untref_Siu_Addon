@@ -85,6 +85,10 @@ export class ControladorExtensionChrome {
   private colaPeticionesRed: Promise<void> = Promise.resolve();
   private readonly cacheOptativas: Map<string, string> = new Map();
   private readonly cacheCorrelativasRaw: Map<string, string> = new Map();
+  private readonly cacheCorrelativasPorMateria: Map<
+    string,
+    ReadonlyArray<Materia>
+  > = new Map();
 
   public iniciar(): void {
     void this.procesarPaginaActual();
@@ -623,7 +627,6 @@ export class ControladorExtensionChrome {
 
       boton.addEventListener("mouseenter", () => {
         popover.style.display = "block";
-        void this.cargarYRenderizarPopoverCorrelativas(popover, nombreMateria);
       });
 
       boton.parentElement?.addEventListener("mouseleave", () => {
@@ -632,23 +635,15 @@ export class ControladorExtensionChrome {
     }
   }
 
-  private async cargarYRenderizarPopoverCorrelativas(
-    popover: HTMLElement,
-    nombreMateria: string,
-  ): Promise<void> {
-    if (!this.programaActual || !this.planActual) {
-      return;
-    }
-
+  private construirHtmlContenidoPopoverCorrelativas(
+    materia: Materia,
+  ): string {
     const correlativas =
-      await this.programaActual.consultarCorrelativasDeMateria(
-        this.planActual,
-        nombreMateria,
-      );
+      this.cacheCorrelativasPorMateria.get(materia.obtenerNombre()) ??
+      materia.obtenerCorrelativas();
 
     if (correlativas.length === 0) {
-      popover.innerHTML = `<div style="color: #666; font-weight: normal;">${ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS}</div>`;
-      return;
+      return `<div style="color: #666; font-weight: normal;">${ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS}</div>`;
     }
 
     const itemsHtml = correlativas
@@ -660,7 +655,7 @@ export class ControladorExtensionChrome {
       })
       .join("");
 
-    popover.innerHTML = `
+    return `
       <div style="font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 3px; margin-bottom: 4px; color: #222;">Correlativas</div>
       ${itemsHtml}
     `;
@@ -734,9 +729,14 @@ export class ControladorExtensionChrome {
       this.mostrarPantallaDeCarga(
         `Cargando correlativas (${indice + 1} de ${total}): ${materia.obtenerNombre()}...`,
       );
-      await this.programaActual.consultarCorrelativasDeMateria(
-        plan,
+      const correlativas =
+        await this.programaActual.consultarCorrelativasDeMateria(
+          plan,
+          materia.obtenerNombre(),
+        );
+      this.cacheCorrelativasPorMateria.set(
         materia.obtenerNombre(),
+        correlativas,
       );
     }
   }
@@ -952,17 +952,15 @@ export class ControladorExtensionChrome {
       .map((linea) => `<div style="white-space: nowrap;">${linea}</div>`)
       .join("");
     const nombreEscapado = materia.obtenerNombre().replace(/"/g, "&quot;");
-    const textoInicialPopover =
-      materia.obtenerIdElemento().length > 0 || materia.tieneCorrelativas()
-        ? ControladorExtensionChrome.TEXTO_CARGANDO_CORRELATIVAS
-        : ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS;
+    const htmlContenidoPopover =
+      this.construirHtmlContenidoPopoverCorrelativas(materia);
 
     return `
       <div style="position: relative; border: 1px solid ${estiloTarjeta.borde}; border-radius: 5px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 6px 18px 5px 7px; text-align: center; line-height: 1.25; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: ${estiloTarjeta.pesoFuente};">
         <span class="${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}" ${ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA}="${nombreEscapado}" title="Ver correlativas" style="position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: 9px; line-height: 12px; text-align: center; cursor: pointer; font-weight: bold; opacity: 0.75; user-select: none;">i</span>
         ${htmlLineas}
         <div class="${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}" style="display: none; position: absolute; top: 18px; right: 2px; z-index: 9999; background-color: #ffffff; border: 1px solid #bbb; border-radius: 5px; padding: 6px 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.18); text-align: left; font-size: 11px; line-height: 1.35; font-weight: normal; min-width: 150px;">
-          <div style="color: #666;">${textoInicialPopover}</div>
+          ${htmlContenidoPopover}
         </div>
       </div>
     `;
