@@ -7,7 +7,7 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly PATRON_ON_ARRIVAL =
     /kernel\.renderer\.on_arrival\((\{[\s\S]*?\})\);/;
   private static readonly PATRON_ACORDEON =
-    /<div\s+[^>]*class="[^"]*\baccordion\b[^"]*"[^>]*data-elemento="([^"]+)"[^>]*>[\s\S]*?<a\s+[^>]*class="[^"]*\baccordion-toggle\b[^"]*"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<div\s+[^>]*class="[^"]*\baccordion\b|<table\s+[^>]*summary="Materias"|$)/g;
+    /<div\s+[^>]*class="[^"]*\baccordion\b[^"]*"[^>]*data-elemento="([^"]+)"[^>]*>[\s\S]*?<a\s+[^>]*class="[^"]*\baccordion-toggle\b[^"]*"[^>]*>([\s\S]*?)<\/a>\s*<\/div>([\s\S]*?)(?=<div\s+[^>]*class="[^"]*\baccordion\b[^"]*"[^>]*data-elemento=|<table\s+[^>]*summary="Materias"|$)/g;
   private static readonly PATRON_REGLA_CUMPLIMIENTO =
     /Tener\s+(\d+)\s+actividades\s+aprobadas/i;
   private static readonly PATRON_TABLA_ACORDEON =
