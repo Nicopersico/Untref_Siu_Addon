@@ -23,7 +23,16 @@ export class ControladorExtensionChrome {
   private static readonly CLASE_CORRELATIVIDADES = "correlatividades";
   private static readonly ATRIBUTO_ORDENADO = "data-untref-addon-ordenado";
   private static readonly VALOR_ORDENADO = "true";
+  private static readonly ATRIBUTO_DISPLAY_ORIGINAL =
+    "data-untref-display-original";
   private static readonly ID_PANEL_METRICAS = "untref-addon-metricas-alumno";
+  private static readonly ID_BOTON_DIAGRAMA = "untref-addon-boton-diagrama";
+  private static readonly ID_CONTENEDOR_DIAGRAMA =
+    "untref-addon-diagrama-materias";
+  private static readonly TEXTO_BOTON_VER_DIAGRAMA =
+    "Ver diagrama de materias";
+  private static readonly TEXTO_BOTON_VOLVER_TABLA =
+    "Volver al listado de materias";
   private static readonly PATRON_URL_OPTATIVAS =
     /"url_optativas"\s*:\s*"([^"]+)"/;
   private static readonly PATRON_BARRAS_ESCAPADAS = /\\\//g;
@@ -34,6 +43,7 @@ export class ControladorExtensionChrome {
   private static readonly INDICE_PRIMER_GRUPO = 1;
 
   private ejecutando = false;
+  private mostrandoDiagrama = false;
   private readonly cacheOptativas: Map<string, string> = new Map();
 
   public iniciar(): void {
@@ -121,7 +131,7 @@ export class ControladorExtensionChrome {
       planOrdenado.obtenerAgrupamientos(),
     );
 
-    this.renderizarPanelMetricasDebajoDeEncabezado(contenedor, planOrdenado);
+    this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
   }
 
   private async ejecutarProgramaSobreDom(
@@ -207,7 +217,7 @@ export class ControladorExtensionChrome {
     );
   }
 
-  private renderizarPanelMetricasDebajoDeEncabezado(
+  private renderizarPanelMetricasYDiagrama(
     contenedor: HTMLElement,
     plan: PlanDeEstudio,
   ): void {
@@ -228,6 +238,85 @@ export class ControladorExtensionChrome {
     }
 
     panel.innerHTML = this.construirHtmlPanelMetricas(plan);
+
+    let contenedorDiagrama = document.getElementById(
+      ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA,
+    );
+    if (!contenedorDiagrama) {
+      contenedorDiagrama = document.createElement("div");
+      contenedorDiagrama.id = ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA;
+      contenedorDiagrama.style.display = this.mostrandoDiagrama
+        ? "block"
+        : "none";
+      panel.insertAdjacentElement("afterend", contenedorDiagrama);
+    }
+
+    contenedorDiagrama.innerHTML = this.construirHtmlDiagramaMaterias(plan);
+    this.vincularEventoBotonDiagrama(contenedor);
+  }
+
+  private vincularEventoBotonDiagrama(contenedor: HTMLElement): void {
+    const boton = document.getElementById(
+      ControladorExtensionChrome.ID_BOTON_DIAGRAMA,
+    );
+    if (!boton) {
+      return;
+    }
+
+    boton.addEventListener("click", () => {
+      this.mostrandoDiagrama = !this.mostrandoDiagrama;
+      this.aplicarVisibilidadModoDiagrama(contenedor);
+    });
+  }
+
+  private aplicarVisibilidadModoDiagrama(contenedor: HTMLElement): void {
+    const boton = document.getElementById(
+      ControladorExtensionChrome.ID_BOTON_DIAGRAMA,
+    );
+    if (boton) {
+      boton.textContent = this.mostrandoDiagrama
+        ? ControladorExtensionChrome.TEXTO_BOTON_VOLVER_TABLA
+        : ControladorExtensionChrome.TEXTO_BOTON_VER_DIAGRAMA;
+    }
+
+    const contenedorDiagrama = document.getElementById(
+      ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA,
+    );
+    if (contenedorDiagrama) {
+      contenedorDiagrama.style.display = this.mostrandoDiagrama
+        ? "block"
+        : "none";
+    }
+
+    const hijos = Array.from(contenedor.children) as HTMLElement[];
+    for (const hijo of hijos) {
+      if (
+        hijo.id === ControladorExtensionChrome.ID_PANEL_METRICAS ||
+        hijo.id === ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA
+      ) {
+        continue;
+      }
+
+      if (this.mostrandoDiagrama) {
+        if (
+          !hijo.hasAttribute(
+            ControladorExtensionChrome.ATRIBUTO_DISPLAY_ORIGINAL,
+          )
+        ) {
+          hijo.setAttribute(
+            ControladorExtensionChrome.ATRIBUTO_DISPLAY_ORIGINAL,
+            hijo.style.display || "",
+          );
+        }
+        hijo.style.display = "none";
+      } else {
+        const displayOriginal =
+          hijo.getAttribute(
+            ControladorExtensionChrome.ATRIBUTO_DISPLAY_ORIGINAL,
+          ) ?? "";
+        hijo.style.display = displayOriginal;
+      }
+    }
   }
 
   private construirHtmlPanelMetricas(plan: PlanDeEstudio): string {
@@ -242,12 +331,20 @@ export class ControladorExtensionChrome {
     const htmlListadoRegularizadas = this.construirHtmlListaMaterias(
       plan.obtenerMateriasRegularizadas(),
     );
+    const textoBoton = this.mostrandoDiagrama
+      ? ControladorExtensionChrome.TEXTO_BOTON_VOLVER_TABLA
+      : ControladorExtensionChrome.TEXTO_BOTON_VER_DIAGRAMA;
 
     return `
       <div class="well well-small" style="margin-bottom: 15px;">
-        <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;">
-          <span class="label label-success" style="font-size: 13px; padding: 6px 10px;">${resumenAprobadas}</span>
-          <span class="label label-info" style="font-size: 13px; padding: 6px 10px;">${resumenRegularizadas}</span>
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+            <span class="label label-success" style="font-size: 13px; padding: 6px 10px;">${resumenAprobadas}</span>
+            <span class="label label-info" style="font-size: 13px; padding: 6px 10px;">${resumenRegularizadas}</span>
+          </div>
+          <button id="${ControladorExtensionChrome.ID_BOTON_DIAGRAMA}" type="button" class="btn btn-primary btn-small" style="font-weight: bold;">
+            ${textoBoton}
+          </button>
         </div>
         ${htmlGrupos}
         <details style="margin-top: 8px;">
@@ -265,6 +362,118 @@ export class ControladorExtensionChrome {
         </details>
       </div>
     `;
+  }
+
+  private construirHtmlDiagramaMaterias(plan: PlanDeEstudio): string {
+    const anios = plan.obtenerAniosDelDiagrama();
+    const agrupamientosIndependientes = plan.obtenerAgrupamientos();
+
+    const htmlAnios =
+      anios.length > 0
+        ? anios
+            .map((anio) => this.construirHtmlColumnaAnio(anio))
+            .join("")
+        : `<div class="alert alert-info" style="margin: 0;">El plan de estudios no contiene materias para mostrar en el diagrama.</div>`;
+
+    const htmlGruposIndependientes =
+      agrupamientosIndependientes.length > 0
+        ? `
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-top: 24px;">
+            ${agrupamientosIndependientes
+              .map((grupo) => this.construirHtmlGrupoIndependiente(grupo))
+              .join("")}
+          </div>
+        `
+        : "";
+
+    return `
+      <div style="margin-bottom: 24px;">
+        <h4 style="margin: 0 0 12px 0;">Diagrama de materias</h4>
+        <div style="display: flex; gap: 16px; overflow-x: auto; padding-bottom: 12px; align-items: stretch;">
+          ${htmlAnios}
+        </div>
+        ${htmlGruposIndependientes}
+      </div>
+    `;
+  }
+
+  private construirHtmlColumnaAnio(anio: PlanDeEstudio): string {
+    const cuatrimestres = anio.obtenerAgrupamientos();
+    const htmlCuatrimestres = cuatrimestres
+      .map((cuatrimestre) =>
+        this.construirHtmlColumnaCuatrimestre(cuatrimestre),
+      )
+      .join("");
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;">
+        <div style="border: 1px solid #bbb; border-radius: 4px; background-color: #f5f5f5; padding: 8px 12px; font-weight: bold; text-align: left;">
+          ${anio.obtenerNombre()}
+        </div>
+        <div style="display: flex; gap: 8px; flex: 1; align-items: stretch;">
+          ${htmlCuatrimestres}
+        </div>
+      </div>
+    `;
+  }
+
+  private construirHtmlColumnaCuatrimestre(
+    cuatrimestre: PlanDeEstudio,
+  ): string {
+    const htmlMaterias = cuatrimestre
+      .obtenerMaterias()
+      .map((materia) => this.construirHtmlItemMateriaDiagrama(materia))
+      .join("");
+
+    return `
+      <div style="border: 1px solid #ccc; border-radius: 4px; background-color: #fff; padding: 10px 12px; min-width: 210px; max-width: 250px; display: flex; flex-direction: column;">
+        <div style="font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 6px;">
+          ${cuatrimestre.obtenerNombre()}
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          ${htmlMaterias}
+        </div>
+      </div>
+    `;
+  }
+
+  private construirHtmlGrupoIndependiente(grupo: PlanDeEstudio): string {
+    const materias = grupo.obtenerMaterias();
+    const htmlMaterias =
+      materias.length > 0
+        ? materias
+            .map(
+              (materia) =>
+                `<div style="padding: 3px 0;">• ${this.construirTextoMateriaConEstado(materia)}</div>`,
+            )
+            .join("")
+        : `<div style="color: #777;">Sin materias disponibles</div>`;
+
+    return `
+      <div style="border: 1px solid #bbb; border-radius: 4px; background-color: #fff; min-width: 300px; flex: 1;">
+        <div style="background-color: #f5f5f5; border-bottom: 1px solid #bbb; padding: 8px 12px; font-weight: bold;">
+          ${grupo.obtenerNombre()}
+        </div>
+        <div style="padding: 10px 12px;">
+          ${htmlMaterias}
+        </div>
+      </div>
+    `;
+  }
+
+  private construirHtmlItemMateriaDiagrama(materia: Materia): string {
+    return `<div style="line-height: 1.35;">${this.construirTextoMateriaConEstado(materia)}</div>`;
+  }
+
+  private construirTextoMateriaConEstado(materia: Materia): string {
+    if (materia.estaAprobada()) {
+      return `<span style="color: #2e7d32; font-weight: 600;">${materia.obtenerNombre()}</span>`;
+    }
+    if (materia.estaRegularizada()) {
+      return `<span style="color: #1565c0; font-weight: 600;">${materia.obtenerNombre()}</span>`;
+    }
+
+    return `<span>${materia.obtenerNombre()}</span>`;
   }
 
   private construirHtmlCumplimientoGrupos(
