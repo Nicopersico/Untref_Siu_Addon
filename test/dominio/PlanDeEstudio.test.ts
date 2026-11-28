@@ -1,9 +1,8 @@
-import { Acordeon } from "../../app/dominio/Acordeon";
 import { Materia } from "../../app/dominio/Materia";
 import { PlanDeEstudio } from "../../app/dominio/PlanDeEstudio";
 
 describe("PlanDeEstudio", () => {
-  test("deberia ordenar las materias generales por anio, cuatrimestre y nombre sin perder ninguna", () => {
+  test("deberia ordenar las materias por anio, cuatrimestre y nombre sin perder ninguna", () => {
     const materiasDesordenadas = [
       new Materia("Base de Datos (1717)", 3, 1),
       new Materia("Programación de bajo nivel (1707)", 1, 2),
@@ -24,47 +23,43 @@ describe("PlanDeEstudio", () => {
     ]);
   });
 
-  test("deberia ordenar las materias conservando los acordeones existentes, sus nombres y el agrupamiento de cada materia", () => {
-    const materiasGenerales = [
-      new Materia("Sistemas Operativos (1715)", 2, 2),
-      new Materia("Álgebra I (1702)", 1, 1),
-    ];
-    const acordeones = [
-      new Acordeon(
+  test("deberia ordenar las materias conservando las materias agrupadoras, sus nombres y el agrupamiento de cada materia", () => {
+    const materias = [
+      Materia.crearAgrupadora(
         "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
         [
           new Materia("Optativa B (1902)", 3, 2),
           new Materia("Optativa A (1901)", 3, 1),
         ],
       ),
-      new Acordeon("Materia Genérica: Asignatura Electiva (1743)", [
-        new Materia("Electiva Z (1910)", 5, 1),
-        new Materia("Electiva A (1909)", 5, 1),
-      ]),
+      Materia.crearAgrupadora(
+        "Materia Genérica: Asignatura Electiva (1743)",
+        [
+          new Materia("Electiva Z (1910)", 5, 1),
+          new Materia("Electiva A (1909)", 5, 1),
+        ],
+      ),
+      new Materia("Sistemas Operativos (1715)", 2, 2),
+      new Materia("Álgebra I (1702)", 1, 1),
     ];
 
-    const plan = new PlanDeEstudio(materiasGenerales, acordeones);
+    const plan = new PlanDeEstudio(materias);
     const planOrdenado = plan.ordenar();
 
-    expect(planOrdenado.obtenerMaterias().map((m) => m.obtenerNombre())).toEqual([
+    const materiasOrdenadas = planOrdenado.obtenerMaterias();
+    expect(materiasOrdenadas.map((m) => m.obtenerNombre())).toEqual([
+      "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
+      "Materia Genérica: Asignatura Electiva (1743)",
       "Álgebra I (1702)",
       "Sistemas Operativos (1715)",
     ]);
 
-    const acordeonesOrdenados = planOrdenado.obtenerAcordeones();
-    expect(acordeonesOrdenados).toHaveLength(2);
-    expect(acordeonesOrdenados[0].obtenerNombre()).toBe(
-      "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
-    );
     expect(
-      acordeonesOrdenados[0].obtenerMaterias().map((m) => m.obtenerNombre()),
+      materiasOrdenadas[0].obtenerSubmaterias().map((m) => m.obtenerNombre()),
     ).toEqual(["Optativa A (1901)", "Optativa B (1902)"]);
 
-    expect(acordeonesOrdenados[1].obtenerNombre()).toBe(
-      "Materia Genérica: Asignatura Electiva (1743)",
-    );
     expect(
-      acordeonesOrdenados[1].obtenerMaterias().map((m) => m.obtenerNombre()),
+      materiasOrdenadas[1].obtenerSubmaterias().map((m) => m.obtenerNombre()),
     ).toEqual(["Electiva A (1909)", "Electiva Z (1910)"]);
   });
 
@@ -73,6 +68,5 @@ describe("PlanDeEstudio", () => {
     const planVacioOrdenado = planVacio.ordenar();
 
     expect(planVacioOrdenado.obtenerMaterias()).toEqual([]);
-    expect(planVacioOrdenado.obtenerAcordeones()).toEqual([]);
   });
 });

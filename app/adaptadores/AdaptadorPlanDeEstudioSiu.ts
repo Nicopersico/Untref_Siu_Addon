@@ -1,4 +1,3 @@
-import { Acordeon } from "../dominio/Acordeon";
 import { Materia } from "../dominio/Materia";
 import { PlanDeEstudio } from "../dominio/PlanDeEstudio";
 import { PuertoOptativasSiu } from "../puertos/PuertoOptativasSiu";
@@ -29,10 +28,11 @@ export class AdaptadorPlanDeEstudioSiu {
 
   public async obtenerPlanDesdeHtml(htmlPagina: string): Promise<PlanDeEstudio> {
     const contenidoHtml = this.extraerContenidoDeOnArrival(htmlPagina);
-    const materiasGenerales = this.extraerMateriasDesdeHtml(contenidoHtml);
-    const acordeones = await this.extraerAcordeonesDesdeHtml(contenidoHtml);
+    const materiasDeAcordeones =
+      await this.extraerMateriasDeAcordeonesDesdeHtml(contenidoHtml);
+    const materiasDeTabla = this.extraerMateriasDesdeHtml(contenidoHtml);
 
-    return new PlanDeEstudio(materiasGenerales, acordeones);
+    return new PlanDeEstudio([...materiasDeAcordeones, ...materiasDeTabla]);
   }
 
   private extraerContenidoDeOnArrival(htmlPagina: string): string {
@@ -50,10 +50,10 @@ export class AdaptadorPlanDeEstudioSiu {
     return payloadJson.content ?? AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
   }
 
-  private async extraerAcordeonesDesdeHtml(
+  private async extraerMateriasDeAcordeonesDesdeHtml(
     contenidoHtml: string,
-  ): Promise<ReadonlyArray<Acordeon>> {
-    const acordeones: Acordeon[] = [];
+  ): Promise<ReadonlyArray<Materia>> {
+    const materiasAgrupadoras: Materia[] = [];
     const expresionAcordeon = new RegExp(
       AdaptadorPlanDeEstudioSiu.PATRON_ACORDEON.source,
       "g",
@@ -71,15 +71,17 @@ export class AdaptadorPlanDeEstudioSiu {
         await this.puertoOptativas.obtenerHtmlOptativasPorElemento(idElemento);
       const htmlOptativasDesempaquetado =
         this.extraerContenidoDeOnArrival(htmlOptativas);
-      const materiasDelAcordeon = this.extraerMateriasDesdeHtml(
+      const submaterias = this.extraerMateriasDesdeHtml(
         htmlOptativasDesempaquetado,
       );
 
-      acordeones.push(new Acordeon(nombreLimpio, materiasDelAcordeon));
+      materiasAgrupadoras.push(
+        Materia.crearAgrupadora(nombreLimpio, submaterias),
+      );
       coincidencia = expresionAcordeon.exec(contenidoHtml);
     }
 
-    return acordeones;
+    return materiasAgrupadoras;
   }
 
   private extraerMateriasDesdeHtml(

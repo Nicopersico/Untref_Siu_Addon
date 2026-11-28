@@ -27,18 +27,15 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
     const plan = await adaptador.obtenerPlanDesdeHtml(htmlPagina);
     const planOrdenado = plan.ordenar();
 
-    expect(planOrdenado.obtenerMaterias().map((m) => m.obtenerNombre())).toEqual([
+    const materias = planOrdenado.obtenerMaterias();
+    expect(materias.map((m) => m.obtenerNombre())).toEqual([
+      "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
       "Álgebra I (1702)",
       "Base de Datos (1717)",
     ]);
 
-    const acordeones = planOrdenado.obtenerAcordeones();
-    expect(acordeones).toHaveLength(1);
-    expect(acordeones[0].obtenerNombre()).toBe(
-      "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
-    );
     expect(
-      acordeones[0].obtenerMaterias().map((m) => m.obtenerNombre()),
+      materias[0].obtenerSubmaterias().map((m) => m.obtenerNombre()),
     ).toEqual([
       "Taller de Optativa A (1901)",
       "Taller de Optativa B (1902)",

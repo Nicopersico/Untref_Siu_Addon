@@ -200,9 +200,16 @@ Then(
   "las materias se muestran ordenadas según los criterios establecidos",
   function (this: MundoPlanEstudio) {
     assert.ok(this.planConsultado);
-    verificarOrdenCriterios(this.planConsultado.obtenerMaterias());
-    for (const acordeon of this.planConsultado.obtenerAcordeones()) {
-      verificarOrdenCriterios(acordeon.obtenerMaterias());
+    const materiasDirectas = this.planConsultado
+      .obtenerMaterias()
+      .filter((materia) => !materia.tieneSubmaterias());
+    verificarOrdenCriterios(materiasDirectas);
+
+    const materiasAgrupadoras = this.planConsultado
+      .obtenerMaterias()
+      .filter((materia) => materia.tieneSubmaterias());
+    for (const agrupadora of materiasAgrupadoras) {
+      verificarOrdenCriterios(agrupadora.obtenerSubmaterias());
     }
   },
 );
@@ -212,9 +219,15 @@ Then(
   function (this: MundoPlanEstudio) {
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
+    const agrupadorasOriginales = this.planOriginal
+      .obtenerMaterias()
+      .filter((m) => m.tieneSubmaterias());
+    const agrupadorasConsultadas = this.planConsultado
+      .obtenerMaterias()
+      .filter((m) => m.tieneSubmaterias());
     assert.strictEqual(
-      this.planConsultado.obtenerAcordeones().length,
-      this.planOriginal.obtenerAcordeones().length,
+      agrupadorasConsultadas.length,
+      agrupadorasOriginales.length,
     );
   },
 );
@@ -225,11 +238,13 @@ Then(
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
     const nombresOriginales = this.planOriginal
-      .obtenerAcordeones()
-      .map((acordeon) => acordeon.obtenerNombre());
+      .obtenerMaterias()
+      .filter((m) => m.tieneSubmaterias())
+      .map((m) => m.obtenerNombre());
     const nombresConsultados = this.planConsultado
-      .obtenerAcordeones()
-      .map((acordeon) => acordeon.obtenerNombre());
+      .obtenerMaterias()
+      .filter((m) => m.tieneSubmaterias())
+      .map((m) => m.obtenerNombre());
     assert.deepStrictEqual(nombresConsultados, nombresOriginales);
   },
 );
@@ -239,19 +254,23 @@ Then(
   function (this: MundoPlanEstudio) {
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
-    const acordeonesOriginales = this.planOriginal.obtenerAcordeones();
-    const acordeonesConsultados = this.planConsultado.obtenerAcordeones();
+    const agrupadorasOriginales = this.planOriginal
+      .obtenerMaterias()
+      .filter((m) => m.tieneSubmaterias());
+    const agrupadorasConsultadas = this.planConsultado
+      .obtenerMaterias()
+      .filter((m) => m.tieneSubmaterias());
 
-    for (let indice = 0; indice < acordeonesOriginales.length; indice++) {
-      const materiasOriginales = acordeonesOriginales[indice]
-        .obtenerMaterias()
+    for (let indice = 0; indice < agrupadorasOriginales.length; indice++) {
+      const submateriasOriginales = agrupadorasOriginales[indice]
+        .obtenerSubmaterias()
         .map((m) => m.obtenerNombre())
         .sort();
-      const materiasConsultadas = acordeonesConsultados[indice]
-        .obtenerMaterias()
+      const submateriasConsultadas = agrupadorasConsultadas[indice]
+        .obtenerSubmaterias()
         .map((m) => m.obtenerNombre())
         .sort();
-      assert.deepStrictEqual(materiasConsultadas, materiasOriginales);
+      assert.deepStrictEqual(submateriasConsultadas, submateriasOriginales);
     }
   },
 );
