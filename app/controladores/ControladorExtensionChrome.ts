@@ -41,6 +41,17 @@ export class ControladorExtensionChrome {
   private static readonly ESPACIO_SIMPLE = " ";
   private static readonly INDICE_CELDA_NOMBRE = 0;
   private static readonly INDICE_PRIMER_GRUPO = 1;
+  private static readonly INDICE_SEGUNDO_GRUPO = 2;
+  private static readonly LARGO_MAXIMO_LINEA_TARJETA = 14;
+  private static readonly LARGO_PALABRA_CONECTOR = 2;
+  private static readonly ROMANOS_SUFIJO: ReadonlyArray<string> = [
+    "I",
+    "II",
+    "III",
+    "IV",
+    "V",
+  ];
+  private static readonly PATRON_NOMBRE_Y_CODIGO = /^(.*?)\s*(\([^()]+\))$/;
 
   private ejecutando = false;
   private mostrandoDiagrama = false;
@@ -422,15 +433,15 @@ export class ControladorExtensionChrome {
   ): string {
     const htmlMaterias = cuatrimestre
       .obtenerMaterias()
-      .map((materia) => this.construirHtmlItemMateriaDiagrama(materia))
+      .map((materia) => this.construirHtmlTarjetaMateria(materia))
       .join("");
 
     return `
-      <div style="border: 1px solid #ccc; border-radius: 4px; background-color: #fff; padding: 10px 12px; min-width: 210px; max-width: 250px; display: flex; flex-direction: column;">
-        <div style="font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 6px;">
+      <div style="border: 1px solid #ccc; border-radius: 4px; background-color: #fff; padding: 10px 12px; min-width: 170px; display: flex; flex-direction: column;">
+        <div style="font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; text-align: center;">
           ${cuatrimestre.obtenerNombre()}
         </div>
-        <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
           ${htmlMaterias}
         </div>
       </div>
@@ -441,12 +452,13 @@ export class ControladorExtensionChrome {
     const materias = grupo.obtenerMaterias();
     const htmlMaterias =
       materias.length > 0
-        ? materias
-            .map(
-              (materia) =>
-                `<div style="padding: 3px 0;">• ${this.construirTextoMateriaConEstado(materia)}</div>`,
-            )
-            .join("")
+        ? `
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            ${materias
+              .map((materia) => this.construirHtmlTarjetaMateria(materia))
+              .join("")}
+          </div>
+        `
         : `<div style="color: #777;">Sin materias disponibles</div>`;
 
     return `
@@ -461,19 +473,158 @@ export class ControladorExtensionChrome {
     `;
   }
 
-  private construirHtmlItemMateriaDiagrama(materia: Materia): string {
-    return `<div style="line-height: 1.35;">${this.construirTextoMateriaConEstado(materia)}</div>`;
+  private construirHtmlTarjetaMateria(materia: Materia): string {
+    const estiloTarjeta = this.obtenerEstiloTarjetaMateria(materia);
+    const htmlLineas = this.dividirNombreEnLineasParaTarjeta(
+      materia.obtenerNombre(),
+    )
+      .map((linea) => `<div>${linea}</div>`)
+      .join("");
+
+    return `
+      <div style="border: 1px solid ${estiloTarjeta.borde}; border-radius: 6px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 8px 10px; text-align: center; line-height: 1.3; box-shadow: 0 1px 2px rgba(0,0,0,0.06); font-weight: ${estiloTarjeta.pesoFuente}; min-width: 140px;">
+        ${htmlLineas}
+      </div>
+    `;
   }
 
-  private construirTextoMateriaConEstado(materia: Materia): string {
-    if (materia.estaAprobada()) {
-      return `<span style="color: #2e7d32; font-weight: 600;">${materia.obtenerNombre()}</span>`;
-    }
-    if (materia.estaRegularizada()) {
-      return `<span style="color: #1565c0; font-weight: 600;">${materia.obtenerNombre()}</span>`;
+  private dividirNombreEnLineasParaTarjeta(
+    nombreCompleto: string,
+  ): ReadonlyArray<string> {
+    const { nombreBase, codigo } = this.separarNombreYCodigo(nombreCompleto);
+    const lineas = this.agruparPalabrasPorLargoMaximo(nombreBase);
+    if (codigo.length > 0) {
+      lineas.push(codigo);
     }
 
-    return `<span>${materia.obtenerNombre()}</span>`;
+    return lineas;
+  }
+
+  private separarNombreYCodigo(nombreCompleto: string): {
+    nombreBase: string;
+    codigo: string;
+  } {
+    const coincidencia = ControladorExtensionChrome.PATRON_NOMBRE_Y_CODIGO.exec(
+      nombreCompleto.trim(),
+    );
+    if (!coincidencia) {
+      return {
+        nombreBase: nombreCompleto.trim(),
+        codigo: "",
+      };
+    }
+
+    return {
+      nombreBase:
+        coincidencia[ControladorExtensionChrome.INDICE_PRIMER_GRUPO].trim(),
+      codigo:
+        coincidencia[ControladorExtensionChrome.INDICE_SEGUNDO_GRUPO].trim(),
+    };
+  }
+
+  private agruparPalabrasPorLargoMaximo(texto: string): string[] {
+    const palabras = this.unirConectoresConSiguientePalabra(
+      texto
+        .split(ControladorExtensionChrome.PATRON_ESPACIOS_MULTIPLES)
+        .filter((palabra) => palabra.length > 0),
+    );
+    const lineas: string[] = [];
+    let lineaActual = "";
+
+    for (const palabra of palabras) {
+      if (lineaActual.length === 0) {
+        lineaActual = palabra;
+        continue;
+      }
+
+      const candidata = `${lineaActual}${ControladorExtensionChrome.ESPACIO_SIMPLE}${palabra}`;
+      if (
+        candidata.length <=
+        ControladorExtensionChrome.LARGO_MAXIMO_LINEA_TARJETA
+      ) {
+        lineaActual = candidata;
+      } else {
+        lineas.push(lineaActual);
+        lineaActual = palabra;
+      }
+    }
+
+    if (lineaActual.length > 0) {
+      lineas.push(lineaActual);
+    }
+
+    return lineas;
+  }
+
+  private unirConectoresConSiguientePalabra(
+    palabras: ReadonlyArray<string>,
+  ): ReadonlyArray<string> {
+    const bloques: string[] = [];
+    let prefijoConector = "";
+
+    for (const palabra of palabras) {
+      if (this.esConectorCorto(palabra)) {
+        prefijoConector =
+          prefijoConector.length > 0
+            ? `${prefijoConector}${ControladorExtensionChrome.ESPACIO_SIMPLE}${palabra}`
+            : palabra;
+        continue;
+      }
+
+      if (prefijoConector.length > 0) {
+        bloques.push(
+          `${prefijoConector}${ControladorExtensionChrome.ESPACIO_SIMPLE}${palabra}`,
+        );
+        prefijoConector = "";
+      } else {
+        bloques.push(palabra);
+      }
+    }
+
+    if (prefijoConector.length > 0) {
+      bloques.push(prefijoConector);
+    }
+
+    return bloques;
+  }
+
+  private esConectorCorto(palabra: string): boolean {
+    return (
+      palabra.length <= ControladorExtensionChrome.LARGO_PALABRA_CONECTOR &&
+      !ControladorExtensionChrome.ROMANOS_SUFIJO.includes(palabra)
+    );
+  }
+
+  private obtenerEstiloTarjetaMateria(materia: Materia): {
+    borde: string;
+    fondo: string;
+    texto: string;
+    pesoFuente: string;
+  } {
+    if (materia.estaAprobada()) {
+      return {
+        borde: "#81c784",
+        fondo: "#e8f5e9",
+        texto: "#1b5e20",
+        pesoFuente: "600",
+      };
+    }
+
+    if (materia.estaRegularizada()) {
+      return {
+        borde: "#64b5f6",
+        fondo: "#e3f2fd",
+        texto: "#0d47a1",
+        pesoFuente: "600",
+      };
+    }
+
+    return {
+      borde: "#d0d7de",
+      fondo: "#fafafa",
+      texto: "#333333",
+      pesoFuente: "normal",
+    };
   }
 
   private construirHtmlCumplimientoGrupos(
