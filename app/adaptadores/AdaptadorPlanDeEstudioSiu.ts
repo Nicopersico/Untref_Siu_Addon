@@ -7,9 +7,13 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly PATRON_ON_ARRIVAL =
     /kernel\.renderer\.on_arrival\((\{[\s\S]*?\})\);/;
   private static readonly PATRON_ACORDEON =
-    /<div\s+[^>]*class="[^"]*\baccordion\b[^"]*"[^>]*data-elemento="([^"]+)"[^>]*>[\s\S]*?<a\s+[^>]*class="[^"]*\baccordion-toggle\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g;
+    /<div\s+[^>]*class="[^"]*\baccordion\b[^"]*"[^>]*data-elemento="([^"]+)"[^>]*>[\s\S]*?<a\s+[^>]*class="[^"]*\baccordion-toggle\b[^"]*"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<div\s+[^>]*class="[^"]*\baccordion\b|<table\s+[^>]*summary="Materias"|$)/g;
+  private static readonly PATRON_REGLA_CUMPLIMIENTO =
+    /Tener\s+(\d+)\s+actividades\s+aprobadas/i;
+  private static readonly PATRON_TABLA_ACORDEON =
+    /<div\s+[^>]*class="[^"]*\bjs-optativas\b[^"]*"[^>]*>[\s\S]*?<\/div>/g;
   private static readonly PATRON_FILA_MATERIA =
-    /<tr class="materia">\s*<td>([\s\S]*?)<\/td>\s*<td>[\s\S]*?<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>/g;
+    /<tr class="materia">\s*<td>([\s\S]*?)<\/td>\s*<td>[\s\S]*?<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>(?:\s*<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>)?/g;
   private static readonly PATRON_ETIQUETAS_HTML = /<[^>]+>/g;
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
   private static readonly PATRON_NUMERO_CUATRIMESTRE = /(\d+)/;
@@ -19,7 +23,9 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly INDICE_PRIMER_GRUPO = 1;
   private static readonly INDICE_SEGUNDO_GRUPO = 2;
   private static readonly INDICE_TERCER_GRUPO = 3;
+  private static readonly INDICE_CUARTO_GRUPO = 4;
   private static readonly CUATRIMESTRE_POR_DEFECTO = 1;
+  private static readonly CANTIDAD_REQUERIDA_POR_DEFECTO = 0;
   private static readonly BASE_DECIMAL = 10;
 
   private readonly puertoOptativas: PuertoOptativasSiu;
@@ -30,10 +36,21 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
 
   public async obtenerPlanDesdeHtml(htmlPagina: string): Promise<PlanDeEstudio> {
     const contenidoHtml = this.extraerContenidoDeOnArrival(htmlPagina);
-    const materiasPrincipales = this.extraerMateriasDesdeHtml(contenidoHtml);
+    const htmlSinTablasDeAcordeones =
+      this.eliminarTablasDeAcordeones(contenidoHtml);
+    const materiasPrincipales = this.extraerMateriasDesdeHtml(
+      htmlSinTablasDeAcordeones,
+    );
     const agrupamientos = await this.extraerAgrupamientosDesdeHtml(contenidoHtml);
 
     return new PlanDeEstudio(materiasPrincipales, agrupamientos);
+  }
+
+  private eliminarTablasDeAcordeones(contenidoHtml: string): string {
+    return contenidoHtml.replace(
+      AdaptadorPlanDeEstudioSiu.PATRON_TABLA_ACORDEON,
+      AdaptadorPlanDeEstudioSiu.TEXTO_VACIO,
+    );
   }
 
   private extraerContenidoDeOnArrival(htmlPagina: string): string {
@@ -82,19 +99,51 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
     const nombreAgrupamiento = this.limpiarTextoHtml(
       coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_SEGUNDO_GRUPO],
     );
-    const materiasAgrupadas = await this.obtenerMateriasDeElemento(idElemento);
+    const cuerpoAcordeonHtml =
+      coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_TERCER_GRUPO] ??
+      AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+    const cantidadRequerida =
+      this.extraerCantidadRequerida(cuerpoAcordeonHtml);
+    const materiasAgrupadas = await this.obtenerMateriasDeElemento(
+      idElemento,
+      cuerpoAcordeonHtml,
+    );
 
-    return new PlanDeEstudio(materiasAgrupadas, [], nombreAgrupamiento);
+    return new PlanDeEstudio(
+      materiasAgrupadas,
+      [],
+      nombreAgrupamiento,
+      cantidadRequerida,
+    );
+  }
+
+  private extraerCantidadRequerida(cuerpoAcordeonHtml: string): number {
+    const coincidencia =
+      AdaptadorPlanDeEstudioSiu.PATRON_REGLA_CUMPLIMIENTO.exec(
+        cuerpoAcordeonHtml,
+      );
+    if (!coincidencia) {
+      return AdaptadorPlanDeEstudioSiu.CANTIDAD_REQUERIDA_POR_DEFECTO;
+    }
+
+    return this.convertirAEntero(
+      coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_PRIMER_GRUPO],
+    );
   }
 
   private async obtenerMateriasDeElemento(
     idElemento: string,
+    cuerpoAcordeonHtml: string,
   ): Promise<ReadonlyArray<Materia>> {
     const htmlOptativas =
       await this.puertoOptativas.obtenerHtmlOptativasPorElemento(idElemento);
     const htmlDesempaquetado = this.extraerContenidoDeOnArrival(htmlOptativas);
+    const fuenteHtml =
+      htmlDesempaquetado.trim().length > 0
+        ? htmlDesempaquetado
+        : cuerpoAcordeonHtml;
 
-    return this.extraerMateriasDesdeHtml(htmlDesempaquetado);
+    return this.extraerMateriasDesdeHtml(fuenteHtml);
   }
 
   private extraerMateriasDesdeHtml(
@@ -127,8 +176,12 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_TERCER_GRUPO],
     );
     const cuatrimestre = this.extraerNumeroCuatrimestre(textoPeriodo);
+    const origenCrudo =
+      coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_CUARTO_GRUPO] ??
+      AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+    const origen = this.limpiarTextoHtml(origenCrudo);
 
-    return new Materia(nombre, anio, cuatrimestre);
+    return new Materia(nombre, anio, cuatrimestre, origen);
   }
 
   private extraerNumeroCuatrimestre(textoPeriodo: string): number {

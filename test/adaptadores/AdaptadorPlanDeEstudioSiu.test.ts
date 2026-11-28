@@ -24,7 +24,7 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
   ])(
     "deberia extraer las materias de la tabla y los agrupamientos de cualquier acordeon con clase '%s' sin importar su nombre",
     async (claseDiv, claseEnlace, tituloHtml, nombreEsperado) => {
-      const contenidoHtml = `<div class="${claseDiv}" id="accordion12147" data-elemento="5087" data-cargado="false"><div class="accordion-group"><div class="accordion-heading"><a class="${claseEnlace}" data-target="#collapse12147">${tituloHtml}\n </a></div><div id="collapse12147"><div class="js-optativas"></div></div></div></div><table class="table table-bordered table-condensed" summary="Materias"><tbody><tr class="materia"><td> Base de Datos (1717)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td></tr><tr class="correlatividades"></tr><tr class="materia"><td> Álgebra I (1702)</td><td>Materia</td><td>1</td><td>1er Cuatrimestre</td></tr><tr class="correlatividades"></tr></tbody></table>`;
+      const contenidoHtml = `<div class="${claseDiv}" id="accordion12147" data-elemento="5087" data-cargado="false"><div class="accordion-group"><div class="accordion-heading"><a class="${claseEnlace}" data-target="#collapse12147">${tituloHtml}\n </a></div><div id="collapse12147"><div><h3><b>Cumplimiento:</b> Tener 1 actividades aprobadas</h3></div><div class="js-optativas"></div></div></div></div><table class="table table-bordered table-condensed" summary="Materias"><tbody><tr class="materia"><td> Base de Datos (1717)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td><td>8 (Aprobado)</td><td>Examen</td></tr><tr class="correlatividades"></tr><tr class="materia"><td> Álgebra I (1702)</td><td>Materia</td><td>1</td><td>1er Cuatrimestre</td><td>Aprobado (Aprobado)</td><td>Regularidad</td></tr><tr class="correlatividades"></tr></tbody></table>`;
 
       const payloadJson = JSON.stringify({
         op: "plan_estudio",
@@ -42,8 +42,8 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
         "5087": `
           <table class="table table-bordered table-condensed">
             <tbody>
-              <tr class="materia"><td> Taller de Optativa B (1902)</td><td>Materia</td><td>3</td><td>2do Cuatrimestre</td></tr>
-              <tr class="materia"><td> Taller de Optativa A (1901)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td></tr>
+              <tr class="materia"><td> Taller de Optativa B (1902)</td><td>Materia</td><td>3</td><td>2do Cuatrimestre</td><td></td><td></td></tr>
+              <tr class="materia"><td> Taller de Optativa A (1901)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td><td>9 (Aprobado)</td><td>Examen</td></tr>
             </tbody>
           </table>
         `,
@@ -61,16 +61,20 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
         "Base de Datos (1717)",
         "Álgebra I (1702)",
       ]);
+      expect(plan.obtenerMaterias()[0].estaAprobada()).toBe(true);
+      expect(plan.obtenerMaterias()[1].estaRegularizada()).toBe(true);
 
       const agrupamientos = plan.obtenerAgrupamientos();
       expect(agrupamientos).toHaveLength(1);
       expect(agrupamientos[0].obtenerNombre()).toBe(nombreEsperado);
+      expect(agrupamientos[0].obtenerCantidadRequerida()).toBe(1);
       expect(
         agrupamientos[0].obtenerMaterias().map((m) => m.obtenerNombre()),
       ).toEqual([
         "Taller de Optativa B (1902)",
         "Taller de Optativa A (1901)",
       ]);
+      expect(agrupamientos[0].obtenerMaterias()[1].estaAprobada()).toBe(true);
     },
   );
 });
