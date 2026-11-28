@@ -1,5 +1,4 @@
 # language: es
-@wip
 Característica: Visualización de correlativas por materia
   Como alumno
   Quiero consultar las materias correlativas de una materia desde el diagrama y ver cuáles ya aprobé

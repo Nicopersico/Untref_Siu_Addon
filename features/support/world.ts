@@ -1,5 +1,7 @@
 import { setWorldConstructor, World } from "@cucumber/cucumber";
+import { Materia } from "../../app/dominio/Materia";
 import { PlanDeEstudio } from "../../app/dominio/PlanDeEstudio";
+import { Programa } from "../../app/programa";
 
 export interface ConfiguracionGrupoMuestra {
   nombre: string;
@@ -15,7 +17,11 @@ export class MundoPlanEstudio extends World {
   public endpointActual = "";
   public htmlPagina = "";
   public respuestasOptativas: Record<string, string> = {};
+  public respuestasCorrelativas: Record<string, string> = {};
   public elementosOptativasSolicitados: string[] = [];
+  public peticionesCorrelativasServidor = 0;
+  public programaActual: Programa | null = null;
+  public correlativasConsultadas: ReadonlyArray<Materia> = [];
   public planOriginal: PlanDeEstudio | null = null;
   public planConsultado: PlanDeEstudio | null = null;
   public errorProducido: Error | null = null;
