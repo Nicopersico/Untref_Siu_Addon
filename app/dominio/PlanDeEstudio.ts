@@ -10,6 +10,11 @@ export class PlanDeEstudio {
   private static readonly ESTADO_PENDIENTE = "Pendiente";
   private static readonly PREFIJO_APROBADAS = "APROBADAS:";
   private static readonly PREFIJO_REGULARIZADAS = "REGULARIZADAS:";
+  private static readonly SUFIJO_ORDINAL_APOCOPADO = ".er";
+  private static readonly SUFIJO_ORDINAL_GENERAL = ".º";
+  private static readonly ETIQUETA_ANIO = "año";
+  private static readonly ETIQUETA_CUATRIMESTRE = "cuatrimestre";
+  private static readonly ORDINALES_APOCOPADOS: ReadonlyArray<number> = [1, 3];
 
   private readonly materias: ReadonlyArray<Materia>;
   private readonly agrupamientos: ReadonlyArray<PlanDeEstudio>;
@@ -132,6 +137,81 @@ export class PlanDeEstudio {
     return this.agrupamientos.find(
       (agrupamiento) => agrupamiento.obtenerNombre() === nombreBuscado,
     );
+  }
+
+  public obtenerAniosDelDiagrama(): ReadonlyArray<PlanDeEstudio> {
+    const materiasOrdenadas = this.ordenarMaterias();
+    const numerosAnios = this.extraerAniosUnicosOrdenados(materiasOrdenadas);
+
+    return numerosAnios.map((numeroAnio) =>
+      this.construirAnioDelDiagrama(numeroAnio, materiasOrdenadas),
+    );
+  }
+
+  private construirAnioDelDiagrama(
+    numeroAnio: number,
+    materiasOrdenadas: ReadonlyArray<Materia>,
+  ): PlanDeEstudio {
+    const materiasDelAnio = materiasOrdenadas.filter(
+      (materia) => materia.obtenerAnio() === numeroAnio,
+    );
+    const numerosCuatrimestres =
+      this.extraerCuatrimestresUnicosOrdenados(materiasDelAnio);
+    const cuatrimestres = numerosCuatrimestres.map((numeroCuatrimestre) =>
+      this.construirCuatrimestreDelDiagrama(
+        numeroCuatrimestre,
+        materiasDelAnio,
+      ),
+    );
+    const nombreAnio = this.formatearEtiquetaOrdinal(
+      numeroAnio,
+      PlanDeEstudio.ETIQUETA_ANIO,
+    );
+
+    return new PlanDeEstudio(materiasDelAnio, cuatrimestres, nombreAnio);
+  }
+
+  private construirCuatrimestreDelDiagrama(
+    numeroCuatrimestre: number,
+    materiasDelAnio: ReadonlyArray<Materia>,
+  ): PlanDeEstudio {
+    const materiasDelCuatrimestre = materiasDelAnio.filter(
+      (materia) => materia.obtenerCuatrimestre() === numeroCuatrimestre,
+    );
+    const nombreCuatrimestre = this.formatearEtiquetaOrdinal(
+      numeroCuatrimestre,
+      PlanDeEstudio.ETIQUETA_CUATRIMESTRE,
+    );
+
+    return new PlanDeEstudio(materiasDelCuatrimestre, [], nombreCuatrimestre);
+  }
+
+  private extraerAniosUnicosOrdenados(
+    materias: ReadonlyArray<Materia>,
+  ): ReadonlyArray<number> {
+    const aniosUnicos = new Set(
+      materias.map((materia) => materia.obtenerAnio()),
+    );
+    return Array.from(aniosUnicos).sort((primero, segundo) => primero - segundo);
+  }
+
+  private extraerCuatrimestresUnicosOrdenados(
+    materias: ReadonlyArray<Materia>,
+  ): ReadonlyArray<number> {
+    const cuatrimestresUnicos = new Set(
+      materias.map((materia) => materia.obtenerCuatrimestre()),
+    );
+    return Array.from(cuatrimestresUnicos).sort(
+      (primero, segundo) => primero - segundo,
+    );
+  }
+
+  private formatearEtiquetaOrdinal(numero: number, sustantivo: string): string {
+    const sufijo = PlanDeEstudio.ORDINALES_APOCOPADOS.includes(numero)
+      ? PlanDeEstudio.SUFIJO_ORDINAL_APOCOPADO
+      : PlanDeEstudio.SUFIJO_ORDINAL_GENERAL;
+
+    return `${numero}${sufijo} ${sustantivo}`;
   }
 
   private obtenerMateriasAprobadasContabilizadas(): ReadonlyArray<Materia> {

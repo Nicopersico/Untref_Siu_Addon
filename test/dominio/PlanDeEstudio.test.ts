@@ -181,4 +181,80 @@ describe("PlanDeEstudio", () => {
       plan.obtenerMateriasRegularizadas().map((m) => m.obtenerNombre()),
     ).toEqual(["Obligatoria 3", "Optativa B1"]);
   });
+
+  test("deberia agrupar las materias por anio ascendente y dentro de cada anio por cuatrimestre ascendente manteniendo agrupamientos independientes", () => {
+    const obligatorias = [
+      new Materia("Ingeniería de Software", 2, 2),
+      new Materia("Física", 1, 2),
+      new Materia("Análisis", 1, 1),
+      new Materia("Bases de Datos", 2, 1),
+      new Materia("Álgebra", 1, 1),
+      new Materia("Programación", 1, 2),
+      new Materia("Estadística", 2, 1),
+    ];
+    const optativas = new PlanDeEstudio(
+      [
+        new Materia("Seguridad Informática", 3, 2),
+        new Materia("Desarrollo Web Avanzado", 3, 1),
+      ],
+      [],
+      "Materias Optativas",
+      1,
+    );
+    const electivas = new PlanDeEstudio(
+      [
+        new Materia("Taller de Linux", 4, 1),
+        new Materia("Gestión Ágil de Proyectos", 4, 2),
+      ],
+      [],
+      "Materias Electivas",
+      1,
+    );
+
+    const plan = new PlanDeEstudio(obligatorias, [optativas, electivas]);
+    const anios = plan.obtenerAniosDelDiagrama();
+
+    expect(anios.map((anio) => anio.obtenerNombre())).toEqual([
+      "1.er año",
+      "2.º año",
+    ]);
+
+    const cuatrimestresPrimerAnio = anios[0].obtenerAgrupamientos();
+    expect(cuatrimestresPrimerAnio.map((c) => c.obtenerNombre())).toEqual([
+      "1.er cuatrimestre",
+      "2.º cuatrimestre",
+    ]);
+    expect(
+      cuatrimestresPrimerAnio[0].obtenerMaterias().map((m) => m.obtenerNombre()),
+    ).toEqual(["Álgebra", "Análisis"]);
+    expect(
+      cuatrimestresPrimerAnio[1].obtenerMaterias().map((m) => m.obtenerNombre()),
+    ).toEqual(["Física", "Programación"]);
+
+    const cuatrimestresSegundoAnio = anios[1].obtenerAgrupamientos();
+    expect(cuatrimestresSegundoAnio.map((c) => c.obtenerNombre())).toEqual([
+      "1.er cuatrimestre",
+      "2.º cuatrimestre",
+    ]);
+    expect(
+      cuatrimestresSegundoAnio[0]
+        .obtenerMaterias()
+        .map((m) => m.obtenerNombre()),
+    ).toEqual(["Bases de Datos", "Estadística"]);
+    expect(
+      cuatrimestresSegundoAnio[1]
+        .obtenerMaterias()
+        .map((m) => m.obtenerNombre()),
+    ).toEqual(["Ingeniería de Software"]);
+
+    expect(
+      plan.obtenerAgrupamientos().map((grupo) => grupo.obtenerNombre()),
+    ).toEqual(["Materias Optativas", "Materias Electivas"]);
+  });
+
+  test("deberia devolver el diagrama vacio cuando el plan de estudios no contiene materias", () => {
+    const planVacio = new PlanDeEstudio([]);
+
+    expect(planVacio.obtenerAniosDelDiagrama()).toEqual([]);
+  });
 });
