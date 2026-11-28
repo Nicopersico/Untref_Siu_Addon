@@ -1,0 +1,31 @@
+{
+  "name": "untref-siu-addon",
+  "version": "1.0.0",
+  "description": "Visualizador para plan de estudios de UNTREF",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "build": "tsc",
+    "test": "jest",
+    "test:unit": "jest test/",
+    "test:e2e": "cucumber-js",
+    "test:all": "yarn test:unit && yarn test:e2e"
+  },
+  "keywords": [
+    "untref",
+    "siu",
+    "hexagonal",
+    "tdd",
+    "bdd"
+  ],
+  "license": "ISC",
+  "devDependencies": {
+    "@cucumber/cucumber": "^11.1.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.10.2",
+    "dotenv": "^16.4.7",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.2"
+  }
+}

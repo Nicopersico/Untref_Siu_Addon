@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+echo "Ejecutando yarn build antes del commit..."
+yarn build
+if [ $? -ne 0 ]; then
+  echo "Error: yarn build fallo. Commit cancelado."
+  exit 1
+fi

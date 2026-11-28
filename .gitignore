@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.env
+coverage/
+reports/*
+!reports/.gitkeep
+*.log
+
+# Configuracion de IA y contexto de agentes
+.agents/
+.agent/
+_agents/
+_agent/
+.claude/
+.cursor/
+.gemini/
+AGENTS.md
+GEMINI.md
+CLAUDE.md
+CONTEXTO.md
+.cursorrules
+
