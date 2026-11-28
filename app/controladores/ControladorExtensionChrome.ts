@@ -29,6 +29,9 @@ export class ControladorExtensionChrome {
   private static readonly ID_BOTON_DIAGRAMA = "untref-addon-boton-diagrama";
   private static readonly ID_CONTENEDOR_DIAGRAMA =
     "untref-addon-diagrama-materias";
+  private static readonly ID_PANTALLA_CARGA = "untref-addon-pantalla-carga";
+  private static readonly ID_TEXTO_PANTALLA_CARGA =
+    "untref-addon-texto-pantalla-carga";
   private static readonly TEXTO_BOTON_VER_DIAGRAMA =
     "Ver diagrama de materias";
   private static readonly TEXTO_BOTON_VOLVER_TABLA =
@@ -37,6 +40,7 @@ export class ControladorExtensionChrome {
     /"url_optativas"\s*:\s*"([^"]+)"/;
   private static readonly PATRON_URL_CORRELATIVAS =
     /"url_correlativas"\s*:\s*"([^"]+)"/;
+  private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 900;
   private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
   private static readonly MAX_INTENTOS_ESPERA_PRECARGA = 40;
   private static readonly ATRIBUTO_CARGADO = "data-cargado";
@@ -76,6 +80,8 @@ export class ControladorExtensionChrome {
   private mostrandoDiagrama = false;
   private programaActual: Programa | null = null;
   private planActual: PlanDeEstudio | null = null;
+  private marcaUltimaPeticionRed = 0;
+  private colaPeticionesRed: Promise<void> = Promise.resolve();
   private readonly cacheOptativas: Map<string, string> = new Map();
   private readonly cacheCorrelativasRaw: Map<string, string> = new Map();
 
@@ -150,21 +156,112 @@ export class ControladorExtensionChrome {
       return;
     }
 
-    const planOrdenado = await this.ejecutarProgramaSobreDom(contenedor);
-
-    if (necesitaOrdenarPrincipal) {
-      this.reordenarCuerpoDeTabla(
-        cuerpoTablaPrincipal,
-        planOrdenado.obtenerMaterias(),
-      );
+    const necesitaPrecargaRed =
+      this.hayAcordeonesSinCargarEnDom(contenedor);
+    if (necesitaPrecargaRed) {
+      this.mostrarPantallaDeCarga("Cargando datos del plan de estudios...");
     }
 
-    this.reordenarAcordeonesCargados(
-      contenedor,
-      planOrdenado.obtenerAgrupamientos(),
+    try {
+      const planOrdenado = await this.ejecutarProgramaSobreDom(contenedor);
+
+      if (necesitaOrdenarPrincipal) {
+        this.reordenarCuerpoDeTabla(
+          cuerpoTablaPrincipal,
+          planOrdenado.obtenerMaterias(),
+        );
+      }
+
+      this.reordenarAcordeonesCargados(
+        contenedor,
+        planOrdenado.obtenerAgrupamientos(),
+      );
+
+      this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
+    } finally {
+      if (necesitaPrecargaRed) {
+        this.ocultarPantallaDeCarga();
+      }
+    }
+  }
+
+  private hayAcordeonesSinCargarEnDom(contenedor: HTMLElement): boolean {
+    const acordeones = Array.from(
+      contenedor.querySelectorAll<HTMLElement>(
+        ControladorExtensionChrome.SELECTOR_ACORDEON,
+      ),
     );
 
-    this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
+    return acordeones.some((acordeon) => {
+      const idElemento = acordeon.getAttribute("data-elemento") ?? "";
+      const tieneTabla =
+        acordeon.querySelector(
+          `.js-optativas ${ControladorExtensionChrome.SELECTOR_FILA_MATERIA}`,
+        ) !== null;
+
+      return !tieneTabla && !this.cacheOptativas.has(idElemento);
+    });
+  }
+
+  private mostrarPantallaDeCarga(mensaje: string): void {
+    let pantalla = document.getElementById(
+      ControladorExtensionChrome.ID_PANTALLA_CARGA,
+    );
+    if (!pantalla) {
+      pantalla = document.createElement("div");
+      pantalla.id = ControladorExtensionChrome.ID_PANTALLA_CARGA;
+      pantalla.style.cssText =
+        "position: fixed; inset: 0; background-color: rgba(255, 255, 255, 0.82); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-family: Arial, sans-serif;";
+      pantalla.innerHTML = `
+        <div style="background-color: #ffffff; border: 1px solid #cccccc; border-radius: 8px; padding: 20px 28px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); text-align: center; max-width: 360px;">
+          <div style="font-size: 15px; font-weight: bold; color: #1a4d80; margin-bottom: 6px;" id="${ControladorExtensionChrome.ID_TEXTO_PANTALLA_CARGA}">${mensaje}</div>
+          <div style="font-size: 12px; color: #555555;">Realizando consultas pausadas al servidor para evitar bloqueos...</div>
+        </div>
+      `;
+      document.body.appendChild(pantalla);
+    } else {
+      const texto = document.getElementById(
+        ControladorExtensionChrome.ID_TEXTO_PANTALLA_CARGA,
+      );
+      if (texto) {
+        texto.textContent = mensaje;
+      }
+      pantalla.style.display = "flex";
+    }
+  }
+
+  private ocultarPantallaDeCarga(): void {
+    const pantalla = document.getElementById(
+      ControladorExtensionChrome.ID_PANTALLA_CARGA,
+    );
+    if (pantalla) {
+      pantalla.style.display = "none";
+    }
+  }
+
+  private async ejecutarPeticionPausada<T>(
+    tarea: () => Promise<T>,
+  ): Promise<T> {
+    const ejecucionActual = this.colaPeticionesRed.then(async () => {
+      const ahora = Date.now();
+      const transcurrido = ahora - this.marcaUltimaPeticionRed;
+      const esperaNecesaria = Math.max(
+        0,
+        ControladorExtensionChrome.DEMORA_MINIMA_ENTRE_PETICIONES_MS -
+          transcurrido,
+      );
+
+      if (this.marcaUltimaPeticionRed > 0 && esperaNecesaria > 0) {
+        await new Promise((resolver) => setTimeout(resolver, esperaNecesaria));
+      }
+
+      this.marcaUltimaPeticionRed = Date.now();
+    });
+
+    this.colaPeticionesRed = ejecucionActual.catch(() => undefined);
+    await ejecucionActual;
+
+    return tarea();
   }
 
   private async ejecutarProgramaSobreDom(
@@ -238,28 +335,33 @@ export class ControladorExtensionChrome {
       this.extraerUrlCorrelativasDeScripts() ||
       `${window.location.origin}${ControladorExtensionChrome.RUTA_CORRELATIVAS_POR_DEFECTO}`;
 
-    try {
-      const cuerpo = new URLSearchParams({
-        elemento: idElemento,
-        elemento_padre: idElementoPadre,
-      });
-      const respuesta = await fetch(urlCorrelativas, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-          "X-Requested-With": "XMLHttpRequest",
-          Accept: "application/json, text/javascript, */*; q=0.01",
-        },
-        body: cuerpo.toString(),
-        credentials: "same-origin",
-      });
-      if (!respuesta.ok) {
+    return this.ejecutarPeticionPausada(async () => {
+      this.mostrarPantallaDeCarga("Consultando materias correlativas...");
+      try {
+        const cuerpo = new URLSearchParams({
+          elemento: idElemento,
+          elemento_padre: idElementoPadre,
+        });
+        const respuesta = await fetch(urlCorrelativas, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "X-Requested-With": "XMLHttpRequest",
+            Accept: "application/json, text/javascript, */*; q=0.01",
+          },
+          body: cuerpo.toString(),
+          credentials: "same-origin",
+        });
+        if (!respuesta.ok) {
+          return "";
+        }
+        return await respuesta.text();
+      } catch {
         return "";
+      } finally {
+        this.ocultarPantallaDeCarga();
       }
-      return await respuesta.text();
-    } catch {
-      return "";
-    }
+    });
   }
 
   private extraerUrlCorrelativasDeScripts(): string {
@@ -424,25 +526,27 @@ export class ControladorExtensionChrome {
       this.extraerUrlOptativasDeScripts() ||
       `${window.location.origin}${ControladorExtensionChrome.RUTA_OPTATIVAS_POR_DEFECTO}`;
 
-    try {
-      const cuerpo = new URLSearchParams({ elemento: idElemento });
-      const respuesta = await fetch(urlOptativas, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-          "X-Requested-With": "XMLHttpRequest",
-          Accept: "application/json, text/javascript, */*; q=0.01",
-        },
-        body: cuerpo.toString(),
-        credentials: "same-origin",
-      });
-      if (!respuesta.ok) {
+    return this.ejecutarPeticionPausada(async () => {
+      try {
+        const cuerpo = new URLSearchParams({ elemento: idElemento });
+        const respuesta = await fetch(urlOptativas, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "X-Requested-With": "XMLHttpRequest",
+            Accept: "application/json, text/javascript, */*; q=0.01",
+          },
+          body: cuerpo.toString(),
+          credentials: "same-origin",
+        });
+        if (!respuesta.ok) {
+          return "";
+        }
+        return await respuesta.text();
+      } catch {
         return "";
       }
-      return await respuesta.text();
-    } catch {
-      return "";
-    }
+    });
   }
 
   private extraerUrlOptativasDeScripts(): string {
