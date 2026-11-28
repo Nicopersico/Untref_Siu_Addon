@@ -5,6 +5,8 @@ export class Materia {
   private static readonly ORIGEN_POR_DEFECTO = "";
   private static readonly ID_ELEMENTO_POR_DEFECTO = "";
   private static readonly ORIGEN_EXAMEN = "Examen";
+  private static readonly ORIGEN_PROMOCION = "Promocion";
+  private static readonly ORIGEN_PROMOCION_CON_TILDE = "Promoción";
   private static readonly ORIGEN_REGULARIDAD = "Regularidad";
 
   private readonly nombre: string;
@@ -70,7 +72,11 @@ export class Materia {
   }
 
   public estaAprobada(): boolean {
-    return this.origen === Materia.ORIGEN_EXAMEN;
+    return (
+      this.origen === Materia.ORIGEN_EXAMEN ||
+      this.origen === Materia.ORIGEN_PROMOCION ||
+      this.origen === Materia.ORIGEN_PROMOCION_CON_TILDE
+    );
   }
 
   public estaRegularizada(): boolean {

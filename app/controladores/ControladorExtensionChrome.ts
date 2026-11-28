@@ -866,7 +866,7 @@ export class ControladorExtensionChrome {
           <summary style="cursor: pointer; font-weight: bold;">Ver listado detallado de materias aprobadas y regularizadas</summary>
           <div style="display: flex; gap: 24px; flex-wrap: wrap; margin-top: 8px;">
             <div style="flex: 1; min-width: 240px;">
-              <strong>Aprobadas (Examen)</strong>
+              <strong>Aprobadas (Examen / Promoción)</strong>
               ${htmlListadoAprobadas}
             </div>
             <div style="flex: 1; min-width: 240px;">
