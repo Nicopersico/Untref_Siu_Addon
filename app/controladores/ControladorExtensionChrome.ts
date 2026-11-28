@@ -11,10 +11,11 @@ interface ParFilaMateria {
 
 export class ControladorExtensionChrome {
   private static readonly SELECTOR_CONTENEDOR_PLAN = "#info_plan";
+  private static readonly SELECTOR_TABLA_ENCABEZADO =
+    'table.encabezado, table[summary="Encabezado"]';
   private static readonly SELECTOR_TABLA_PRINCIPAL =
     '#info_plan > table[summary="Materias"] > tbody, table[summary="Materias"] > tbody';
-  private static readonly SELECTOR_ACORDEON =
-    ".accordion[data-elemento]";
+  private static readonly SELECTOR_ACORDEON = ".accordion[data-elemento]";
   private static readonly SELECTOR_TITULO_ACORDEON = ".accordion-toggle";
   private static readonly SELECTOR_TABLA_ACORDEON =
     ".js-optativas table > tbody";
@@ -22,11 +23,18 @@ export class ControladorExtensionChrome {
   private static readonly CLASE_CORRELATIVIDADES = "correlatividades";
   private static readonly ATRIBUTO_ORDENADO = "data-untref-addon-ordenado";
   private static readonly VALOR_ORDENADO = "true";
+  private static readonly ID_PANEL_METRICAS = "untref-addon-metricas-alumno";
+  private static readonly PATRON_URL_OPTATIVAS =
+    /"url_optativas"\s*:\s*"([^"]+)"/;
+  private static readonly PATRON_BARRAS_ESCAPADAS = /\\\//g;
+  private static readonly BARRA_SIMPLE = "/";
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
   private static readonly ESPACIO_SIMPLE = " ";
   private static readonly INDICE_CELDA_NOMBRE = 0;
+  private static readonly INDICE_PRIMER_GRUPO = 1;
 
   private ejecutando = false;
+  private readonly cacheOptativas: Map<string, string> = new Map();
 
   public iniciar(): void {
     void this.procesarPaginaActual();
@@ -58,7 +66,7 @@ export class ControladorExtensionChrome {
 
     this.ejecutando = true;
     try {
-      await this.ordenarTablasVisibles(contenedor);
+      await this.actualizarOrdenYMetricas(contenedor);
     } finally {
       this.ejecutando = false;
     }
@@ -72,7 +80,9 @@ export class ControladorExtensionChrome {
     );
   }
 
-  private async ordenarTablasVisibles(contenedor: HTMLElement): Promise<void> {
+  private async actualizarOrdenYMetricas(
+    contenedor: HTMLElement,
+  ): Promise<void> {
     const cuerpoTablaPrincipal = contenedor.querySelector<HTMLElement>(
       ControladorExtensionChrome.SELECTOR_TABLA_PRINCIPAL,
     );
@@ -84,8 +94,16 @@ export class ControladorExtensionChrome {
       !this.estaMarcadoComoOrdenado(cuerpoTablaPrincipal);
     const acordeonesPendientes =
       this.obtenerAcordeonesConTablasSinOrdenar(contenedor);
+    const existePanelMetricas =
+      document.getElementById(
+        ControladorExtensionChrome.ID_PANEL_METRICAS,
+      ) !== null;
 
-    if (!necesitaOrdenarPrincipal && acordeonesPendientes.length === 0) {
+    if (
+      !necesitaOrdenarPrincipal &&
+      acordeonesPendientes.length === 0 &&
+      existePanelMetricas
+    ) {
       return;
     }
 
@@ -102,6 +120,8 @@ export class ControladorExtensionChrome {
       contenedor,
       planOrdenado.obtenerAgrupamientos(),
     );
+
+    this.renderizarPanelMetricasDebajoDeEncabezado(contenedor, planOrdenado);
   }
 
   private async ejecutarProgramaSobreDom(
@@ -109,21 +129,174 @@ export class ControladorExtensionChrome {
   ): Promise<PlanDeEstudio> {
     const adaptador = new AdaptadorPlanDeEstudioSiu({
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
-        this.obtenerHtmlInternoDeAcordeon(contenedor, idElemento),
+        this.obtenerHtmlOptativas(contenedor, idElemento),
     });
     const programa = new Programa(adaptador);
 
     return programa.consultarPlanDeEstudio(contenedor.innerHTML);
   }
 
-  private obtenerHtmlInternoDeAcordeon(
+  private async obtenerHtmlOptativas(
     contenedor: HTMLElement,
     idElemento: string,
-  ): string {
+  ): Promise<string> {
     const acordeon = contenedor.querySelector<HTMLElement>(
       `.accordion[data-elemento="${idElemento}"]`,
     );
-    return acordeon ? acordeon.innerHTML : "";
+    const contenedorOptativas =
+      acordeon?.querySelector<HTMLElement>(".js-optativas");
+
+    if (
+      contenedorOptativas &&
+      contenedorOptativas.querySelector(
+        ControladorExtensionChrome.SELECTOR_FILA_MATERIA,
+      )
+    ) {
+      return contenedorOptativas.innerHTML;
+    }
+
+    const enCache = this.cacheOptativas.get(idElemento);
+    if (enCache !== undefined) {
+      return enCache;
+    }
+
+    const htmlRemoto = await this.consultarOptativasPorRed(idElemento);
+    this.cacheOptativas.set(idElemento, htmlRemoto);
+    return htmlRemoto;
+  }
+
+  private async consultarOptativasPorRed(idElemento: string): Promise<string> {
+    const urlOptativas = this.extraerUrlOptativasDeScripts();
+    if (!urlOptativas || window.location.protocol === "file:") {
+      return "";
+    }
+
+    try {
+      const cuerpo = new URLSearchParams({ elemento: idElemento });
+      const respuesta = await fetch(urlOptativas, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: cuerpo.toString(),
+        credentials: "same-origin",
+      });
+      if (!respuesta.ok) {
+        return "";
+      }
+      return await respuesta.text();
+    } catch {
+      return "";
+    }
+  }
+
+  private extraerUrlOptativasDeScripts(): string {
+    const htmlCompleto = document.documentElement.innerHTML;
+    const coincidencia =
+      ControladorExtensionChrome.PATRON_URL_OPTATIVAS.exec(htmlCompleto);
+    if (!coincidencia) {
+      return "";
+    }
+
+    return coincidencia[
+      ControladorExtensionChrome.INDICE_PRIMER_GRUPO
+    ].replace(
+      ControladorExtensionChrome.PATRON_BARRAS_ESCAPADAS,
+      ControladorExtensionChrome.BARRA_SIMPLE,
+    );
+  }
+
+  private renderizarPanelMetricasDebajoDeEncabezado(
+    contenedor: HTMLElement,
+    plan: PlanDeEstudio,
+  ): void {
+    const tablaEncabezado = contenedor.querySelector<HTMLElement>(
+      ControladorExtensionChrome.SELECTOR_TABLA_ENCABEZADO,
+    );
+    if (!tablaEncabezado || !tablaEncabezado.parentElement) {
+      return;
+    }
+
+    let panel = document.getElementById(
+      ControladorExtensionChrome.ID_PANEL_METRICAS,
+    );
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = ControladorExtensionChrome.ID_PANEL_METRICAS;
+      tablaEncabezado.insertAdjacentElement("afterend", panel);
+    }
+
+    panel.innerHTML = this.construirHtmlPanelMetricas(plan);
+  }
+
+  private construirHtmlPanelMetricas(plan: PlanDeEstudio): string {
+    const resumenAprobadas = plan.obtenerResumenAprobadas();
+    const resumenRegularizadas = plan.obtenerResumenRegularizadas();
+    const htmlGrupos = this.construirHtmlCumplimientoGrupos(
+      plan.obtenerAgrupamientos(),
+    );
+    const htmlListadoAprobadas = this.construirHtmlListaMaterias(
+      plan.obtenerMateriasAprobadas(),
+    );
+    const htmlListadoRegularizadas = this.construirHtmlListaMaterias(
+      plan.obtenerMateriasRegularizadas(),
+    );
+
+    return `
+      <div class="well well-small" style="margin-bottom: 15px;">
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;">
+          <span class="label label-success" style="font-size: 13px; padding: 6px 10px;">${resumenAprobadas}</span>
+          <span class="label label-info" style="font-size: 13px; padding: 6px 10px;">${resumenRegularizadas}</span>
+        </div>
+        ${htmlGrupos}
+        <details style="margin-top: 8px;">
+          <summary style="cursor: pointer; font-weight: bold;">Ver listado detallado de materias aprobadas y regularizadas</summary>
+          <div style="display: flex; gap: 24px; flex-wrap: wrap; margin-top: 8px;">
+            <div style="flex: 1; min-width: 240px;">
+              <strong>Aprobadas (Examen)</strong>
+              ${htmlListadoAprobadas}
+            </div>
+            <div style="flex: 1; min-width: 240px;">
+              <strong>Regularizadas (Regularidad)</strong>
+              ${htmlListadoRegularizadas}
+            </div>
+          </div>
+        </details>
+      </div>
+    `;
+  }
+
+  private construirHtmlCumplimientoGrupos(
+    agrupamientos: ReadonlyArray<PlanDeEstudio>,
+  ): string {
+    if (agrupamientos.length === 0) {
+      return "";
+    }
+
+    const items = agrupamientos
+      .filter((grupo) => grupo.obtenerCantidadRequerida() > 0)
+      .map(
+        (grupo) =>
+          `<span class="badge" style="margin-right: 8px; margin-top: 4px;">${grupo.obtenerNombre()}: ${grupo.obtenerEstadoCumplimiento()}</span>`,
+      )
+      .join("");
+
+    return items.length > 0 ? `<div style="margin-top: 4px;">${items}</div>` : "";
+  }
+
+  private construirHtmlListaMaterias(
+    materias: ReadonlyArray<Materia>,
+  ): string {
+    if (materias.length === 0) {
+      return "<p style=\"margin: 4px 0;\">Ninguna</p>";
+    }
+
+    const elementos = materias
+      .map((materia) => `<li>${materia.obtenerNombre()}</li>`)
+      .join("");
+
+    return `<ul style="margin: 4px 0 0 18px;">${elementos}</ul>`;
   }
 
   private obtenerAcordeonesConTablasSinOrdenar(
