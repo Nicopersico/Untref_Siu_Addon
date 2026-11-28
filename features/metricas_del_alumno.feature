@@ -16,7 +16,7 @@ Característica: metricas_alumno
     Y el alumno tiene 1 materia con origen "Regularidad" en "Optativas Área B"
     Cuando consulta sus métricas académicas
     Entonces el informe total muestra "APROBADAS: 3 de 6 (50%)"
-    Y el informe total muestra "REGULARIZADAS: 2 de 6 (83.3%)"
+    Y el informe total muestra "REGULARIZADAS: 2 (83.3%)"
     Y el listado detallado muestra las materias aprobadas y regularizadas correspondientes
 
   Esquema del escenario: Contabilizar materias optativas según la regla de cumplimiento del accordion-group

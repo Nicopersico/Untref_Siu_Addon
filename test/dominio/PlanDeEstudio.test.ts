@@ -172,7 +172,7 @@ describe("PlanDeEstudio", () => {
 
     expect(plan.obtenerResumenAprobadas()).toBe("APROBADAS: 3 de 6 (50%)");
     expect(plan.obtenerResumenRegularizadas()).toBe(
-      "REGULARIZADAS: 2 de 6 (83.3%)",
+      "REGULARIZADAS: 2 (83.3%)",
     );
     expect(
       plan.obtenerMateriasAprobadas().map((m) => m.obtenerNombre()),

@@ -123,7 +123,7 @@ export class PlanDeEstudio {
       total,
     );
 
-    return `${PlanDeEstudio.PREFIJO_REGULARIZADAS} ${regularizadas} de ${total} (${porcentaje}%)`;
+    return `${PlanDeEstudio.PREFIJO_REGULARIZADAS} ${regularizadas} (${porcentaje}%)`;
   }
 
   public buscarAgrupamientoPorNombre(
