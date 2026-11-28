@@ -39,6 +39,9 @@ export class ControladorExtensionChrome {
   private static readonly MAX_INTENTOS_ESPERA_PRECARGA = 40;
   private static readonly ATRIBUTO_CARGADO = "data-cargado";
   private static readonly VALOR_NO_CARGADO = "false";
+  private static readonly VALOR_CARGADO = "true";
+  private static readonly RUTA_OPTATIVAS_POR_DEFECTO =
+    "/grado/plan_estudio/optativas";
   private static readonly PATRON_BARRAS_ESCAPADAS = /\\\//g;
   private static readonly BARRA_SIMPLE = "/";
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
@@ -187,6 +190,18 @@ export class ControladorExtensionChrome {
 
     const htmlRemoto = await this.consultarOptativasPorRed(idElemento);
     if (htmlRemoto.trim().length > 0) {
+      const htmlTablaExtraida = this.extraerHtmlDeRespuestaSiu(htmlRemoto);
+      if (
+        acordeon &&
+        contenedorOptativas &&
+        htmlTablaExtraida.trim().length > 0
+      ) {
+        this.inyectarOptativasEnAcordeon(
+          acordeon,
+          contenedorOptativas,
+          htmlTablaExtraida,
+        );
+      }
       this.cacheOptativas.set(idElemento, htmlRemoto);
       return htmlRemoto;
     }
@@ -206,6 +221,39 @@ export class ControladorExtensionChrome {
     return "";
   }
 
+  private extraerHtmlDeRespuestaSiu(respuestaCruda: string): string {
+    const texto = respuestaCruda.trim();
+    if (texto.startsWith("{") && texto.endsWith("}")) {
+      try {
+        const paquete = JSON.parse(texto) as {
+          cont?: string;
+          content?: string;
+        };
+        return paquete.cont ?? paquete.content ?? "";
+      } catch {
+        return respuestaCruda;
+      }
+    }
+
+    return respuestaCruda;
+  }
+
+  private inyectarOptativasEnAcordeon(
+    acordeon: HTMLElement,
+    contenedorOptativas: HTMLElement,
+    htmlTabla: string,
+  ): void {
+    contenedorOptativas.innerHTML = htmlTabla;
+    acordeon.setAttribute(
+      ControladorExtensionChrome.ATRIBUTO_CARGADO,
+      ControladorExtensionChrome.VALOR_CARGADO,
+    );
+    const enlaceToggle = acordeon.querySelector<HTMLElement>(
+      ControladorExtensionChrome.SELECTOR_TITULO_ACORDEON,
+    );
+    enlaceToggle?.setAttribute("data-toggle", "collapse");
+  }
+
   private async precargarAcordeonDesdeDom(
     acordeon: HTMLElement,
     contenedorOptativas: HTMLElement,
@@ -221,6 +269,7 @@ export class ControladorExtensionChrome {
       return contenedorOptativas.innerHTML;
     }
 
+    acordeon.click();
     enlaceToggle.click();
 
     for (
@@ -253,10 +302,13 @@ export class ControladorExtensionChrome {
   }
 
   private async consultarOptativasPorRed(idElemento: string): Promise<string> {
-    const urlOptativas = this.extraerUrlOptativasDeScripts();
-    if (!urlOptativas || window.location.protocol === "file:") {
+    if (window.location.protocol === "file:") {
       return "";
     }
+
+    const urlOptativas =
+      this.extraerUrlOptativasDeScripts() ||
+      `${window.location.origin}${ControladorExtensionChrome.RUTA_OPTATIVAS_POR_DEFECTO}`;
 
     try {
       const cuerpo = new URLSearchParams({ elemento: idElemento });
@@ -265,6 +317,7 @@ export class ControladorExtensionChrome {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
           "X-Requested-With": "XMLHttpRequest",
+          Accept: "application/json, text/javascript, */*; q=0.01",
         },
         body: cuerpo.toString(),
         credentials: "same-origin",
