@@ -27,11 +27,20 @@ const RESPUESTA_ELECTIVAS = `<table class="table"><tbody><tr class="materia"><td
 
 const RESPUESTA_OPTATIVAS = `<table class="table"><tbody><tr class="materia"><td>Desarrollo Web Avanzado</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td></tr><tr class="materia"><td>Seguridad Informática</td><td>Materia</td><td>3</td><td>2do Cuatrimestre</td></tr></tbody></table>`;
 
+const HTML_DIAGRAMA_CON_GRUPOS_SIN_DESPLEGAR = `
+<script type='text/javascript'>kernel.renderer.on_arrival({"op":"plan_estudio","info":{"id":"info_plan"},"content":"<div class=\\"accordion\\" data-elemento=\\"${ID_ELEMENTO_OPTATIVAS}\\" data-cargado=\\"false\\"><div class=\\"accordion-group\\"><div class=\\"accordion-heading\\"><a class=\\"accordion-toggle\\">${NOMBRE_GRUPO_OPTATIVAS}<\\/a><\\/div><div><div class=\\"js-optativas\\"><\\/div><\\/div><\\/div><\\/div><div class=\\"accordion\\" data-elemento=\\"${ID_ELEMENTO_ELECTIVAS}\\" data-cargado=\\"false\\"><div class=\\"accordion-group\\"><div class=\\"accordion-heading\\"><a class=\\"accordion-toggle\\">${NOMBRE_GRUPO_ELECTIVAS}<\\/a><\\/div><div><div class=\\"js-optativas\\"><\\/div><\\/div><\\/div><\\/div><table class=\\"table table-bordered table-condensed\\" summary=\\"Materias\\"><tbody><tr class=\\"materia\\"><td>\\u00c1lgebra<\\/td><td>Materia<\\/td><td>1<\\/td><td>1er Cuatrimestre<\\/td><\\/tr><\\/tbody><\\/table>"});</script>
+`;
+
 async function consultarDiagramaEnMundo(mundo: MundoPlanEstudio): Promise<void> {
   try {
+    mundo.elementosOptativasSolicitados = [];
     const adaptador = new AdaptadorPlanDeEstudioSiu({
-      obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
-        mundo.respuestasOptativas[idElemento] ?? "",
+      obtenerHtmlOptativasPorElemento: async (idElemento: string) => {
+        if (!mundo.elementosOptativasSolicitados.includes(idElemento)) {
+          mundo.elementosOptativasSolicitados.push(idElemento);
+        }
+        return mundo.respuestasOptativas[idElemento] ?? "";
+      },
     });
     const programa = new Programa(adaptador);
     mundo.planOriginal = await adaptador.obtenerPlanDesdeHtml(mundo.htmlPagina);
@@ -107,6 +116,17 @@ Given(
     this.htmlPagina = HTML_DIAGRAMA_CON_OPTATIVAS;
     this.respuestasOptativas = {
       [ID_ELEMENTO_OPTATIVAS]: RESPUESTA_OPTATIVAS,
+    };
+  },
+);
+
+Given(
+  "que el plan de estudios contiene grupos de materias cuyas actividades aún no fueron desplegadas",
+  function (this: MundoPlanEstudio) {
+    this.htmlPagina = HTML_DIAGRAMA_CON_GRUPOS_SIN_DESPLEGAR;
+    this.respuestasOptativas = {
+      [ID_ELEMENTO_OPTATIVAS]: RESPUESTA_OPTATIVAS,
+      [ID_ELEMENTO_ELECTIVAS]: RESPUESTA_ELECTIVAS,
     };
   },
 );
@@ -308,5 +328,38 @@ Then(
         false,
       );
     }
+  },
+);
+
+Then(
+  "se precargan las materias de todos los grupos antes de construir el diagrama",
+  function (this: MundoPlanEstudio) {
+    assert.deepStrictEqual(this.elementosOptativasSolicitados, [
+      ID_ELEMENTO_OPTATIVAS,
+      ID_ELEMENTO_ELECTIVAS,
+    ]);
+  },
+);
+
+Then(
+  "cada grupo independiente muestra sus materias completas en el diagrama",
+  function (this: MundoPlanEstudio) {
+    assert.ok(this.planConsultado);
+    const grupoOptativas = this.planConsultado.buscarAgrupamientoPorNombre(
+      NOMBRE_GRUPO_OPTATIVAS,
+    );
+    const grupoElectivas = this.planConsultado.buscarAgrupamientoPorNombre(
+      NOMBRE_GRUPO_ELECTIVAS,
+    );
+    assert.ok(grupoOptativas);
+    assert.ok(grupoElectivas);
+    assert.deepStrictEqual(
+      grupoOptativas.obtenerMaterias().map((m) => m.obtenerNombre()),
+      ["Desarrollo Web Avanzado", "Seguridad Informática"],
+    );
+    assert.deepStrictEqual(
+      grupoElectivas.obtenerMaterias().map((m) => m.obtenerNombre()),
+      ["Taller de Linux", "Gestión Ágil de Proyectos"],
+    );
   },
 );

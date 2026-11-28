@@ -35,6 +35,10 @@ export class ControladorExtensionChrome {
     "Volver al listado de materias";
   private static readonly PATRON_URL_OPTATIVAS =
     /"url_optativas"\s*:\s*"([^"]+)"/;
+  private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
+  private static readonly MAX_INTENTOS_ESPERA_PRECARGA = 40;
+  private static readonly ATRIBUTO_CARGADO = "data-cargado";
+  private static readonly VALOR_NO_CARGADO = "false";
   private static readonly PATRON_BARRAS_ESCAPADAS = /\\\//g;
   private static readonly BARRA_SIMPLE = "/";
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
@@ -182,8 +186,70 @@ export class ControladorExtensionChrome {
     }
 
     const htmlRemoto = await this.consultarOptativasPorRed(idElemento);
-    this.cacheOptativas.set(idElemento, htmlRemoto);
-    return htmlRemoto;
+    if (htmlRemoto.trim().length > 0) {
+      this.cacheOptativas.set(idElemento, htmlRemoto);
+      return htmlRemoto;
+    }
+
+    if (acordeon && contenedorOptativas) {
+      const htmlDesplegado = await this.precargarAcordeonDesdeDom(
+        acordeon,
+        contenedorOptativas,
+      );
+      if (htmlDesplegado.trim().length > 0) {
+        this.cacheOptativas.set(idElemento, htmlDesplegado);
+        return htmlDesplegado;
+      }
+    }
+
+    this.cacheOptativas.set(idElemento, "");
+    return "";
+  }
+
+  private async precargarAcordeonDesdeDom(
+    acordeon: HTMLElement,
+    contenedorOptativas: HTMLElement,
+  ): Promise<string> {
+    const enlaceToggle = acordeon.querySelector<HTMLElement>(
+      ControladorExtensionChrome.SELECTOR_TITULO_ACORDEON,
+    );
+    const noFueCargado =
+      acordeon.getAttribute(ControladorExtensionChrome.ATRIBUTO_CARGADO) ===
+      ControladorExtensionChrome.VALOR_NO_CARGADO;
+
+    if (!enlaceToggle || !noFueCargado) {
+      return contenedorOptativas.innerHTML;
+    }
+
+    enlaceToggle.click();
+
+    for (
+      let intento = 0;
+      intento < ControladorExtensionChrome.MAX_INTENTOS_ESPERA_PRECARGA;
+      intento++
+    ) {
+      if (
+        contenedorOptativas.querySelector(
+          ControladorExtensionChrome.SELECTOR_FILA_MATERIA,
+        )
+      ) {
+        break;
+      }
+      await new Promise((resolver) =>
+        setTimeout(
+          resolver,
+          ControladorExtensionChrome.INTERVALO_ESPERA_PRECARGA_MS,
+        ),
+      );
+    }
+
+    const cuerpoColapsable =
+      acordeon.querySelector<HTMLElement>(".accordion-body");
+    if (cuerpoColapsable?.classList.contains("in")) {
+      enlaceToggle.click();
+    }
+
+    return contenedorOptativas.innerHTML;
   }
 
   private async consultarOptativasPorRed(idElemento: string): Promise<string> {

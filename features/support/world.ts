@@ -15,6 +15,7 @@ export class MundoPlanEstudio extends World {
   public endpointActual = "";
   public htmlPagina = "";
   public respuestasOptativas: Record<string, string> = {};
+  public elementosOptativasSolicitados: string[] = [];
   public planOriginal: PlanDeEstudio | null = null;
   public planConsultado: PlanDeEstudio | null = null;
   public errorProducido: Error | null = null;

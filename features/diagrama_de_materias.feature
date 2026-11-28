@@ -47,3 +47,9 @@ Característica: Diagrama horizontal de materias
     Cuando el alumno consulta el diagrama de materias
     Entonces las materias optativas se muestran en un grupo independiente
     Y no se mezclan con las materias agrupadas por año y cuatrimestre
+
+  Escenario: Precargar las materias de otros grupos antes de generar el diagrama
+    Dado que el plan de estudios contiene grupos de materias cuyas actividades aún no fueron desplegadas
+    Cuando el alumno consulta el diagrama de materias
+    Entonces se precargan las materias de todos los grupos antes de construir el diagrama
+    Y cada grupo independiente muestra sus materias completas en el diagrama
