@@ -4,7 +4,7 @@
   "description": "Visualizador para plan de estudios de UNTREF",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "build": "tsc",
+    "build": "tsc --noEmit && ts-node scripts/empaquetar-extension.ts",
     "test": "jest",
     "test:unit": "jest test/",
     "test:e2e": "cucumber-js",
@@ -23,6 +23,7 @@
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.2",
     "dotenv": "^16.4.7",
+    "esbuild": "^0.28.2",
     "jest": "^29.7.0",
     "ts-jest": "^29.2.5",
     "ts-node": "^10.9.2",

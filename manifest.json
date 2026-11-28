@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "UNTREF SIU Guaraní Addon",
+  "version": "1.0.0",
+  "description": "Ordena las materias del plan de estudios por año, cuatrimestre y nombre en SIU Guaraní UNTREF",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://autogestion.untref.edu.ar/*",
+        "http://autogestion.untref.edu.ar/*",
+        "file:///*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
