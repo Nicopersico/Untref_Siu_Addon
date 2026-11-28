@@ -257,4 +257,49 @@ describe("PlanDeEstudio", () => {
 
     expect(planVacio.obtenerAniosDelDiagrama()).toEqual([]);
   });
+
+  test("deberia buscar una materia por nombre y resolver el estado aprobado de sus correlativas segun el plan", () => {
+    const algoritmos = new Materia(
+      "Algoritmos y Programación I (001)",
+      1,
+      1,
+      "Examen",
+      "101",
+    );
+    const basesDeDatos = new Materia(
+      "Bases de Datos (003)",
+      2,
+      1,
+      "",
+      "103",
+    );
+    const ingenieriaSoftware = new Materia(
+      "Ingeniería de Software (004)",
+      3,
+      1,
+      "",
+      "104",
+    );
+
+    const plan = new PlanDeEstudio([
+      algoritmos,
+      basesDeDatos,
+      ingenieriaSoftware,
+    ]);
+
+    const materiaEncontrada = plan.buscarMateriaPorNombre(
+      "Ingeniería de Software",
+    );
+    expect(materiaEncontrada?.obtenerNombre()).toBe(
+      "Ingeniería de Software (004)",
+    );
+
+    const correlativasSincronizadas = plan.sincronizarEstadoCorrelativas([
+      new Materia("Algoritmos y Programación I (001)", 1, 1, ""),
+      new Materia("Bases de Datos (003)", 1, 1, ""),
+    ]);
+
+    expect(correlativasSincronizadas[0].estaAprobada()).toBe(true);
+    expect(correlativasSincronizadas[1].estaAprobada()).toBe(false);
+  });
 });

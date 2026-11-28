@@ -3,6 +3,7 @@ export class Materia {
   private static readonly SENSIBILIDAD_BASE = "base";
   private static readonly IGUALDAD_NUMERICA = 0;
   private static readonly ORIGEN_POR_DEFECTO = "";
+  private static readonly ID_ELEMENTO_POR_DEFECTO = "";
   private static readonly ORIGEN_EXAMEN = "Examen";
   private static readonly ORIGEN_REGULARIDAD = "Regularidad";
 
@@ -10,17 +11,23 @@ export class Materia {
   private readonly anio: number;
   private readonly cuatrimestre: number;
   private readonly origen: string;
+  private readonly idElemento: string;
+  private readonly correlativas: ReadonlyArray<Materia>;
 
   constructor(
     nombre: string,
     anio: number,
     cuatrimestre: number,
     origen: string = Materia.ORIGEN_POR_DEFECTO,
+    idElemento: string = Materia.ID_ELEMENTO_POR_DEFECTO,
+    correlativas: ReadonlyArray<Materia> = [],
   ) {
     this.nombre = nombre;
     this.anio = anio;
     this.cuatrimestre = cuatrimestre;
     this.origen = origen.trim();
+    this.idElemento = idElemento.trim();
+    this.correlativas = [...correlativas];
   }
 
   public obtenerNombre(): string {
@@ -37,6 +44,29 @@ export class Materia {
 
   public obtenerOrigen(): string {
     return this.origen;
+  }
+
+  public obtenerIdElemento(): string {
+    return this.idElemento;
+  }
+
+  public obtenerCorrelativas(): ReadonlyArray<Materia> {
+    return [...this.correlativas];
+  }
+
+  public tieneCorrelativas(): boolean {
+    return this.correlativas.length > Materia.IGUALDAD_NUMERICA;
+  }
+
+  public conCorrelativas(correlativas: ReadonlyArray<Materia>): Materia {
+    return new Materia(
+      this.nombre,
+      this.anio,
+      this.cuatrimestre,
+      this.origen,
+      this.idElemento,
+      correlativas,
+    );
   }
 
   public estaAprobada(): boolean {

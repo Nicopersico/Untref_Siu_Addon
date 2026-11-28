@@ -15,6 +15,7 @@ export class PlanDeEstudio {
   private static readonly ETIQUETA_ANIO = "año";
   private static readonly ETIQUETA_CUATRIMESTRE = "cuatrimestre";
   private static readonly ORDINALES_APOCOPADOS: ReadonlyArray<number> = [1, 3];
+  private static readonly PATRON_CODIGO_FINAL = /\s*\([^()]+\)$/;
 
   private readonly materias: ReadonlyArray<Materia>;
   private readonly agrupamientos: ReadonlyArray<PlanDeEstudio>;
@@ -137,6 +138,60 @@ export class PlanDeEstudio {
     return this.agrupamientos.find(
       (agrupamiento) => agrupamiento.obtenerNombre() === nombreBuscado,
     );
+  }
+
+  public buscarMateriaPorNombre(nombreBuscado: string): Materia | undefined {
+    const todasLasMaterias = this.obtenerTodasLasMateriasDelPlan();
+    const nombreNormalizado = this.normalizarNombreSinCodigo(nombreBuscado);
+
+    return todasLasMaterias.find(
+      (materia) =>
+        materia.obtenerNombre() === nombreBuscado ||
+        this.normalizarNombreSinCodigo(materia.obtenerNombre()) ===
+          nombreNormalizado,
+    );
+  }
+
+  public sincronizarEstadoCorrelativas(
+    correlativas: ReadonlyArray<Materia>,
+  ): ReadonlyArray<Materia> {
+    return correlativas.map((correlativa) => {
+      if (correlativa.estaAprobada()) {
+        return correlativa;
+      }
+
+      const materiaEnPlan = this.buscarMateriaPorNombre(
+        correlativa.obtenerNombre(),
+      );
+      if (!materiaEnPlan) {
+        return correlativa;
+      }
+
+      return new Materia(
+        correlativa.obtenerNombre(),
+        correlativa.obtenerAnio(),
+        correlativa.obtenerCuatrimestre(),
+        materiaEnPlan.obtenerOrigen(),
+        correlativa.obtenerIdElemento(),
+      );
+    });
+  }
+
+  private obtenerTodasLasMateriasDelPlan(): ReadonlyArray<Materia> {
+    const materiasDeAgrupamientos = this.agrupamientos.flatMap((agrupamiento) =>
+      agrupamiento.obtenerMaterias(),
+    );
+
+    return [...this.materias, ...materiasDeAgrupamientos];
+  }
+
+  private normalizarNombreSinCodigo(nombre: string): string {
+    return nombre
+      .replace(
+        PlanDeEstudio.PATRON_CODIGO_FINAL,
+        PlanDeEstudio.NOMBRE_POR_DEFECTO,
+      )
+      .trim();
   }
 
   public obtenerAniosDelDiagrama(): ReadonlyArray<PlanDeEstudio> {

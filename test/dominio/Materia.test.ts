@@ -56,4 +56,37 @@ describe("Materia", () => {
       expect(materia.estaRegularizada()).toBe(regularizadaEsperada);
     },
   );
+
+  test("deberia almacenar su identificador de elemento y sus materias correlativas", () => {
+    const correlativa1 = new Materia(
+      "Algoritmos y Programación I (001)",
+      1,
+      1,
+      "Examen",
+    );
+    const correlativa2 = new Materia("Matemática Discreta (002)", 1, 1, "");
+    const materia = new Materia("Bases de Datos (1717)", 3, 1, "", "1570", [
+      correlativa1,
+      correlativa2,
+    ]);
+
+    expect(materia.obtenerIdElemento()).toBe("1570");
+    expect(materia.tieneCorrelativas()).toBe(true);
+    expect(
+      materia.obtenerCorrelativas().map((c) => c.obtenerNombre()),
+    ).toEqual([
+      "Algoritmos y Programación I (001)",
+      "Matemática Discreta (002)",
+    ]);
+    expect(materia.obtenerCorrelativas()[0].estaAprobada()).toBe(true);
+    expect(materia.obtenerCorrelativas()[1].estaAprobada()).toBe(false);
+  });
+
+  test("deberia indicar que no tiene correlativas cuando la lista esta vacia", () => {
+    const materia = new Materia("Álgebra (1702)", 1, 1);
+
+    expect(materia.obtenerIdElemento()).toBe("");
+    expect(materia.tieneCorrelativas()).toBe(false);
+    expect(materia.obtenerCorrelativas()).toEqual([]);
+  });
 });
