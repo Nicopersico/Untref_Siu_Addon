@@ -1,6 +1,7 @@
 export class Materia {
   private static readonly IDIOMA_COMPARACION = "es";
   private static readonly SENSIBILIDAD_BASE = "base";
+  private static readonly IGUALDAD_NUMERICA = 0;
 
   private readonly nombre: string;
   private readonly anio: number;
@@ -25,14 +26,28 @@ export class Materia {
   }
 
   public compararCon(otra: Materia): number {
-    if (this.anio !== otra.anio) {
-      return this.anio - otra.anio;
+    const diferenciaAnio = this.compararPorAnio(otra);
+    if (diferenciaAnio !== Materia.IGUALDAD_NUMERICA) {
+      return diferenciaAnio;
     }
 
-    if (this.cuatrimestre !== otra.cuatrimestre) {
-      return this.cuatrimestre - otra.cuatrimestre;
+    const diferenciaCuatrimestre = this.compararPorCuatrimestre(otra);
+    if (diferenciaCuatrimestre !== Materia.IGUALDAD_NUMERICA) {
+      return diferenciaCuatrimestre;
     }
 
+    return this.compararPorNombre(otra);
+  }
+
+  private compararPorAnio(otra: Materia): number {
+    return this.anio - otra.anio;
+  }
+
+  private compararPorCuatrimestre(otra: Materia): number {
+    return this.cuatrimestre - otra.cuatrimestre;
+  }
+
+  private compararPorNombre(otra: Materia): number {
     return this.nombre.localeCompare(otra.nombre, Materia.IDIOMA_COMPARACION, {
       sensitivity: Materia.SENSIBILIDAD_BASE,
     });

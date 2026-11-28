@@ -1,9 +1,8 @@
 import { Materia } from "../../app/dominio/Materia";
 import { PlanDeEstudio } from "../../app/dominio/PlanDeEstudio";
-import { SistemaMaterias } from "../../app/dominio/SistemaMaterias";
 
 describe("PlanDeEstudio", () => {
-  test("deberia ordenar las materias del sistema principal por anio, cuatrimestre y nombre sin perder ninguna", () => {
+  test("deberia ordenar las materias por anio, cuatrimestre y nombre sin perder ninguna", () => {
     const materiasDesordenadas = [
       new Materia("Base de Datos (1717)", 3, 1),
       new Materia("Programación de bajo nivel (1707)", 1, 2),
@@ -24,29 +23,31 @@ describe("PlanDeEstudio", () => {
     ]);
   });
 
-  test("deberia ordenar las materias de cada subsistema conservando sus nombres y agrupamientos", () => {
+  test("deberia ordenar las materias de cada agrupamiento conservando sus nombres originales y agrupamientos", () => {
     const materiasPrincipales = [
       new Materia("Sistemas Operativos (1715)", 2, 2),
       new Materia("Álgebra I (1702)", 1, 1),
     ];
-    const subsistemas = [
-      new SistemaMaterias(
+    const agrupamientos = [
+      new PlanDeEstudio(
         [
           new Materia("Optativa B (1902)", 3, 2),
           new Materia("Optativa A (1901)", 3, 1),
         ],
+        [],
         "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
       ),
-      new SistemaMaterias(
+      new PlanDeEstudio(
         [
           new Materia("Electiva Z (1910)", 5, 1),
           new Materia("Electiva A (1909)", 5, 1),
         ],
+        [],
         "Idioma Extranjero (9001)",
       ),
     ];
 
-    const plan = new PlanDeEstudio(materiasPrincipales, subsistemas);
+    const plan = new PlanDeEstudio(materiasPrincipales, agrupamientos);
     const planOrdenado = plan.ordenar();
 
     expect(planOrdenado.obtenerMaterias().map((m) => m.obtenerNombre())).toEqual([
@@ -54,20 +55,20 @@ describe("PlanDeEstudio", () => {
       "Sistemas Operativos (1715)",
     ]);
 
-    const subsistemasOrdenados = planOrdenado.obtenerSubsistemas();
-    expect(subsistemasOrdenados).toHaveLength(2);
-    expect(subsistemasOrdenados[0].obtenerNombre()).toBe(
+    const agrupamientosOrdenados = planOrdenado.obtenerAgrupamientos();
+    expect(agrupamientosOrdenados).toHaveLength(2);
+    expect(agrupamientosOrdenados[0].obtenerNombre()).toBe(
       "Materia Genérica: Asignatura Optativa de Tecnicaturas (1740)",
     );
     expect(
-      subsistemasOrdenados[0].obtenerMaterias().map((m) => m.obtenerNombre()),
+      agrupamientosOrdenados[0].obtenerMaterias().map((m) => m.obtenerNombre()),
     ).toEqual(["Optativa A (1901)", "Optativa B (1902)"]);
 
-    expect(subsistemasOrdenados[1].obtenerNombre()).toBe(
+    expect(agrupamientosOrdenados[1].obtenerNombre()).toBe(
       "Idioma Extranjero (9001)",
     );
     expect(
-      subsistemasOrdenados[1].obtenerMaterias().map((m) => m.obtenerNombre()),
+      agrupamientosOrdenados[1].obtenerMaterias().map((m) => m.obtenerNombre()),
     ).toEqual(["Electiva A (1909)", "Electiva Z (1910)"]);
   });
 
@@ -76,6 +77,6 @@ describe("PlanDeEstudio", () => {
     const planVacioOrdenado = planVacio.ordenar();
 
     expect(planVacioOrdenado.obtenerMaterias()).toEqual([]);
-    expect(planVacioOrdenado.obtenerSubsistemas()).toEqual([]);
+    expect(planVacioOrdenado.obtenerAgrupamientos()).toEqual([]);
   });
 });

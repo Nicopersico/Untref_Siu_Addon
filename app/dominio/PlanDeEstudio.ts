@@ -1,35 +1,52 @@
 import { Materia } from "./Materia";
-import { SistemaMaterias } from "./SistemaMaterias";
 
 export class PlanDeEstudio {
-  private readonly sistemaPrincipal: SistemaMaterias;
-  private readonly subsistemas: ReadonlyArray<SistemaMaterias>;
+  private static readonly NOMBRE_POR_DEFECTO = "";
+
+  private readonly materias: ReadonlyArray<Materia>;
+  private readonly agrupamientos: ReadonlyArray<PlanDeEstudio>;
+  private readonly nombre: string;
 
   constructor(
     materias: ReadonlyArray<Materia>,
-    subsistemas: ReadonlyArray<SistemaMaterias> = [],
+    agrupamientos: ReadonlyArray<PlanDeEstudio> = [],
+    nombre: string = PlanDeEstudio.NOMBRE_POR_DEFECTO,
   ) {
-    this.sistemaPrincipal = new SistemaMaterias(materias);
-    this.subsistemas = [...subsistemas];
+    this.materias = [...materias];
+    this.agrupamientos = [...agrupamientos];
+    this.nombre = nombre;
+  }
+
+  public obtenerNombre(): string {
+    return this.nombre;
   }
 
   public obtenerMaterias(): ReadonlyArray<Materia> {
-    return this.sistemaPrincipal.obtenerMaterias();
+    return [...this.materias];
   }
 
-  public obtenerSubsistemas(): ReadonlyArray<SistemaMaterias> {
-    return [...this.subsistemas];
+  public obtenerAgrupamientos(): ReadonlyArray<PlanDeEstudio> {
+    return [...this.agrupamientos];
   }
 
   public ordenar(): PlanDeEstudio {
-    const sistemaPrincipalOrdenado = this.sistemaPrincipal.ordenar();
-    const subsistemasOrdenados = this.subsistemas.map((subsistema) =>
-      subsistema.ordenar(),
-    );
+    const materiasOrdenadas = this.ordenarMaterias();
+    const agrupamientosOrdenados = this.ordenarAgrupamientos();
 
     return new PlanDeEstudio(
-      sistemaPrincipalOrdenado.obtenerMaterias(),
-      subsistemasOrdenados,
+      materiasOrdenadas,
+      agrupamientosOrdenados,
+      this.nombre,
     );
+  }
+
+  private ordenarMaterias(): ReadonlyArray<Materia> {
+    return [...this.materias].sort((primera, segunda) =>
+      primera.compararCon(segunda),
+    );
+  }
+
+  private ordenarAgrupamientos(): ReadonlyArray<PlanDeEstudio> {
+    return this.agrupamientos.map((agrupamiento) => agrupamiento.ordenar());
   }
 }

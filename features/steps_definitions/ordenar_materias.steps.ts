@@ -204,8 +204,8 @@ Then(
     assert.ok(this.planConsultado);
     verificarOrdenCriterios(this.planConsultado.obtenerMaterias());
 
-    for (const subsistema of this.planConsultado.obtenerSubsistemas()) {
-      verificarOrdenCriterios(subsistema.obtenerMaterias());
+    for (const agrupamiento of this.planConsultado.obtenerAgrupamientos()) {
+      verificarOrdenCriterios(agrupamiento.obtenerMaterias());
     }
   },
 );
@@ -216,8 +216,8 @@ Then(
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
     assert.strictEqual(
-      this.planConsultado.obtenerSubsistemas().length,
-      this.planOriginal.obtenerSubsistemas().length,
+      this.planConsultado.obtenerAgrupamientos().length,
+      this.planOriginal.obtenerAgrupamientos().length,
     );
   },
 );
@@ -228,11 +228,11 @@ Then(
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
     const nombresOriginales = this.planOriginal
-      .obtenerSubsistemas()
-      .map((s) => s.obtenerNombre());
+      .obtenerAgrupamientos()
+      .map((a) => a.obtenerNombre());
     const nombresConsultados = this.planConsultado
-      .obtenerSubsistemas()
-      .map((s) => s.obtenerNombre());
+      .obtenerAgrupamientos()
+      .map((a) => a.obtenerNombre());
     assert.deepStrictEqual(nombresConsultados, nombresOriginales);
   },
 );
@@ -242,15 +242,15 @@ Then(
   function (this: MundoPlanEstudio) {
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
-    const subsistemasOriginales = this.planOriginal.obtenerSubsistemas();
-    const subsistemasConsultados = this.planConsultado.obtenerSubsistemas();
+    const agrupamientosOriginales = this.planOriginal.obtenerAgrupamientos();
+    const agrupamientosConsultados = this.planConsultado.obtenerAgrupamientos();
 
-    for (let indice = 0; indice < subsistemasOriginales.length; indice++) {
-      const materiasOriginales = subsistemasOriginales[indice]
+    for (let indice = 0; indice < agrupamientosOriginales.length; indice++) {
+      const materiasOriginales = agrupamientosOriginales[indice]
         .obtenerMaterias()
         .map((m) => m.obtenerNombre())
         .sort();
-      const materiasConsultadas = subsistemasConsultados[indice]
+      const materiasConsultadas = agrupamientosConsultados[indice]
         .obtenerMaterias()
         .map((m) => m.obtenerNombre())
         .sort();
