@@ -11,6 +11,7 @@ module.exports = {
       "html:reports/cucumber-report.html",
       "json:reports/cucumber-report.json"
     ],
+    tags: "not @wip",
     publishQuiet: true
   }
 };
