@@ -57,18 +57,34 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
     const coincidencia = AdaptadorPlanDeEstudioSiu.PATRON_ON_ARRIVAL.exec(
       htmlPagina,
     );
-    if (!coincidencia) {
-      return htmlPagina;
+    if (coincidencia) {
+      return this.extraerCampoContentDeJson(
+        coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_PRIMER_GRUPO],
+      );
     }
 
-    return this.extraerCampoContentDeJson(
-      coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_PRIMER_GRUPO],
-    );
+    const textoLimpio = htmlPagina.trim();
+    if (textoLimpio.startsWith("{") && textoLimpio.endsWith("}")) {
+      return this.extraerCampoContentDeJson(textoLimpio);
+    }
+
+    return htmlPagina;
   }
 
   private extraerCampoContentDeJson(jsonCrudo: string): string {
-    const payloadJson = JSON.parse(jsonCrudo) as { content?: string };
-    return payloadJson.content ?? AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+    try {
+      const payloadJson = JSON.parse(jsonCrudo) as {
+        content?: string;
+        cont?: string;
+      };
+      return (
+        payloadJson.content ??
+        payloadJson.cont ??
+        AdaptadorPlanDeEstudioSiu.TEXTO_VACIO
+      );
+    } catch {
+      return jsonCrudo;
+    }
   }
 
   private async extraerAgrupamientosDesdeHtml(

@@ -77,4 +77,29 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
       expect(agrupamientos[0].obtenerMaterias()[1].estaAprobada()).toBe(true);
     },
   );
+
+  test("deberia extraer las materias de un acordeon cuando la respuesta de optativas viene en un paquete JSON de SIU Guarani con campo cont", async () => {
+    const contenidoHtml = `<div class="materia_generica accordion" id="accordion12147" data-elemento="5087" data-cargado="false"><div class="accordion-group"><div class="accordion-heading"><a class="materia_generica accordion-toggle" data-target="#collapse12147"><b>Materia Genérica:</b> Asignatura Optativa de Tecnicaturas (1740)</a></div><div id="collapse12147"><div><h3><b>Cumplimiento:</b> Tener 1 actividades aprobadas</h3></div><div class="js-optativas"></div></div></div></div><table class="table table-bordered table-condensed" summary="Materias"><tbody><tr class="materia"><td> Álgebra I (1702)</td><td>Materia</td><td>1</td><td>1er Cuatrimestre</td><td>8 (Aprobado)</td><td>Examen</td></tr></tbody></table>`;
+
+    const respuestaPaqueteJson = JSON.stringify({
+      cod: 1,
+      cont: `<table class="table table-bordered table-condensed"><tbody><tr class="materia"><td> Desarrollo Web Avanzado (1901)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td><td>9 (Aprobado)</td><td>Examen</td></tr><tr class="materia"><td> Seguridad Informática (1902)</td><td>Materia</td><td>3</td><td>2do Cuatrimestre</td><td></td><td></td></tr></tbody></table>`,
+    });
+
+    const adaptador = new AdaptadorPlanDeEstudioSiu({
+      obtenerHtmlOptativasPorElemento: async () => respuestaPaqueteJson,
+    });
+
+    const plan = await adaptador.obtenerPlanDesdeHtml(contenidoHtml);
+    const agrupamientos = plan.obtenerAgrupamientos();
+
+    expect(agrupamientos).toHaveLength(1);
+    expect(
+      agrupamientos[0].obtenerMaterias().map((m) => m.obtenerNombre()),
+    ).toEqual([
+      "Desarrollo Web Avanzado (1901)",
+      "Seguridad Informática (1902)",
+    ]);
+    expect(agrupamientos[0].obtenerMaterias()[0].estaAprobada()).toBe(true);
+  });
 });
