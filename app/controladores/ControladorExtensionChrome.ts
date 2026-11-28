@@ -78,6 +78,7 @@ export class ControladorExtensionChrome {
 
   private ejecutando = false;
   private mostrandoDiagrama = false;
+  private datosDiagramaPrecargados = false;
   private programaActual: Programa | null = null;
   private planActual: PlanDeEstudio | null = null;
   private marcaUltimaPeticionRed = 0;
@@ -329,7 +330,6 @@ export class ControladorExtensionChrome {
       `${window.location.origin}${ControladorExtensionChrome.RUTA_CORRELATIVAS_POR_DEFECTO}`;
 
     return this.ejecutarPeticionPausada(async () => {
-      this.mostrarPantallaDeCarga("Consultando materias correlativas...");
       try {
         const cuerpo = new URLSearchParams({
           elemento: idElemento,
@@ -351,8 +351,6 @@ export class ControladorExtensionChrome {
         return await respuesta.text();
       } catch {
         return "";
-      } finally {
-        this.ocultarPantallaDeCarga();
       }
     });
   }
@@ -682,35 +680,65 @@ export class ControladorExtensionChrome {
   }
 
   private async alternarModoDiagrama(contenedor: HTMLElement): Promise<void> {
-    if (!this.mostrandoDiagrama) {
-      const necesitaPrecarga = this.hayAcordeonesSinCargarEnDom(contenedor);
-      if (necesitaPrecarga) {
-        this.ejecutando = true;
-        this.mostrarPantallaDeCarga(
-          "Cargando grupos de materias para el diagrama...",
+    if (!this.mostrandoDiagrama && !this.datosDiagramaPrecargados) {
+      this.ejecutando = true;
+      this.mostrarPantallaDeCarga(
+        "Cargando grupos de materias para el diagrama...",
+      );
+      try {
+        const planActualizado = await this.ejecutarProgramaSobreDom(
+          contenedor,
+          true,
         );
-        try {
-          const planActualizado = await this.ejecutarProgramaSobreDom(
-            contenedor,
-            true,
-          );
-          this.reordenarAcordeonesCargados(
-            contenedor,
-            planActualizado.obtenerAgrupamientos(),
-          );
-          this.mostrandoDiagrama = true;
-          this.renderizarPanelMetricasYDiagrama(contenedor, planActualizado);
-          this.aplicarVisibilidadModoDiagrama(contenedor);
-          return;
-        } finally {
-          this.ocultarPantallaDeCarga();
-          this.ejecutando = false;
-        }
+        this.reordenarAcordeonesCargados(
+          contenedor,
+          planActualizado.obtenerAgrupamientos(),
+        );
+        await this.precargarTodasLasCorrelativasDelPlan(planActualizado);
+        this.datosDiagramaPrecargados = true;
+        this.mostrandoDiagrama = true;
+        this.renderizarPanelMetricasYDiagrama(contenedor, planActualizado);
+        this.aplicarVisibilidadModoDiagrama(contenedor);
+        return;
+      } finally {
+        this.ocultarPantallaDeCarga();
+        this.ejecutando = false;
       }
     }
 
     this.mostrandoDiagrama = !this.mostrandoDiagrama;
     this.aplicarVisibilidadModoDiagrama(contenedor);
+  }
+
+  private async precargarTodasLasCorrelativasDelPlan(
+    plan: PlanDeEstudio,
+  ): Promise<void> {
+    if (!this.programaActual) {
+      return;
+    }
+
+    const materiasDeAgrupamientos = plan
+      .obtenerAgrupamientos()
+      .flatMap((grupo) => grupo.obtenerMaterias());
+    const todasLasMaterias = [
+      ...plan.obtenerMaterias(),
+      ...materiasDeAgrupamientos,
+    ];
+    const materiasConCorrelativas = todasLasMaterias.filter(
+      (materia) => materia.obtenerIdElemento().length > 0,
+    );
+    const total = materiasConCorrelativas.length;
+
+    for (let indice = 0; indice < total; indice++) {
+      const materia = materiasConCorrelativas[indice];
+      this.mostrarPantallaDeCarga(
+        `Cargando correlativas (${indice + 1} de ${total}): ${materia.obtenerNombre()}...`,
+      );
+      await this.programaActual.consultarCorrelativasDeMateria(
+        plan,
+        materia.obtenerNombre(),
+      );
+    }
   }
 
   private aplicarVisibilidadModoDiagrama(contenedor: HTMLElement): void {
