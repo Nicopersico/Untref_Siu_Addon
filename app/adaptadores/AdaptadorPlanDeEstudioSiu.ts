@@ -6,7 +6,7 @@ export class AdaptadorPlanDeEstudioSiu {
   private static readonly PATRON_ON_ARRIVAL =
     /kernel\.renderer\.on_arrival\((\{[\s\S]*?\})\);/;
   private static readonly PATRON_ACORDEON =
-    /<div class="materia_generica accordion"[^>]*data-elemento="([^"]+)"[^>]*>[\s\S]*?<a class="materia_generica accordion-toggle"[^>]*>([\s\S]*?)<\/a>/g;
+    /<div\s+[^>]*class="[^"]*\baccordion\b[^"]*"[^>]*data-elemento="([^"]+)"[^>]*>[\s\S]*?<a\s+[^>]*class="[^"]*\baccordion-toggle\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g;
   private static readonly PATRON_FILA_MATERIA =
     /<tr class="materia">\s*<td>([\s\S]*?)<\/td>\s*<td>[\s\S]*?<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>/g;
   private static readonly PATRON_ETIQUETAS_HTML = /<[^>]+>/g;
