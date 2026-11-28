@@ -40,7 +40,11 @@ export class ControladorExtensionChrome {
     /"url_optativas"\s*:\s*"([^"]+)"/;
   private static readonly PATRON_URL_CORRELATIVAS =
     /"url_correlativas"\s*:\s*"([^"]+)"/;
-  private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 900;
+  private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 350;
+  private static readonly CLAVE_STORAGE_CORRELATIVAS =
+    "untref_addon_correlativas_v1";
+  private static readonly PORCENTAJE_INICIAL = 0;
+  private static readonly PORCENTAJE_COMPLETO = 100;
   private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
   private static readonly MAX_INTENTOS_ESPERA_PRECARGA = 40;
   private static readonly ATRIBUTO_CARGADO = "data-cargado";
@@ -91,8 +95,44 @@ export class ControladorExtensionChrome {
   > = new Map();
 
   public iniciar(): void {
+    this.cargarCorrelativasDesdeAlmacenamientoLocal();
     void this.procesarPaginaActual();
     this.observarCambiosDelDom();
+  }
+
+  private cargarCorrelativasDesdeAlmacenamientoLocal(): void {
+    try {
+      const guardado = window.localStorage.getItem(
+        ControladorExtensionChrome.CLAVE_STORAGE_CORRELATIVAS,
+      );
+      if (!guardado) {
+        return;
+      }
+
+      const entradas = JSON.parse(guardado) as Record<string, string>;
+      for (const [idElemento, html] of Object.entries(entradas)) {
+        if (typeof html === "string" && html.trim().length > 0) {
+          this.cacheCorrelativasRaw.set(idElemento, html);
+        }
+      }
+    } catch {
+      // Ignorar si localStorage no esta disponible
+    }
+  }
+
+  private guardarCorrelativasEnAlmacenamientoLocal(): void {
+    try {
+      const objeto: Record<string, string> = {};
+      for (const [idElemento, html] of this.cacheCorrelativasRaw.entries()) {
+        objeto[idElemento] = html;
+      }
+      window.localStorage.setItem(
+        ControladorExtensionChrome.CLAVE_STORAGE_CORRELATIVAS,
+        JSON.stringify(objeto),
+      );
+    } catch {
+      // Ignorar si localStorage no esta disponible
+    }
   }
 
   private observarCambiosDelDom(): void {
@@ -196,7 +236,16 @@ export class ControladorExtensionChrome {
     });
   }
 
-  private mostrarPantallaDeCarga(mensaje: string): void {
+  private mostrarPantallaDeCarga(porcentaje: number): void {
+    const porcentajeEntero = Math.min(
+      ControladorExtensionChrome.PORCENTAJE_COMPLETO,
+      Math.max(
+        ControladorExtensionChrome.PORCENTAJE_INICIAL,
+        Math.round(porcentaje),
+      ),
+    );
+    const mensaje = `Cargando... ${porcentajeEntero}%`;
+
     let pantalla = document.getElementById(
       ControladorExtensionChrome.ID_PANTALLA_CARGA,
     );
@@ -204,11 +253,10 @@ export class ControladorExtensionChrome {
       pantalla = document.createElement("div");
       pantalla.id = ControladorExtensionChrome.ID_PANTALLA_CARGA;
       pantalla.style.cssText =
-        "position: fixed; inset: 0; background-color: rgba(255, 255, 255, 0.82); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-family: Arial, sans-serif;";
+        "position: fixed; inset: 0; background-color: rgba(255, 255, 255, 0.82); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Arial, sans-serif;";
       pantalla.innerHTML = `
-        <div style="background-color: #ffffff; border: 1px solid #cccccc; border-radius: 8px; padding: 20px 28px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); text-align: center; max-width: 360px;">
-          <div style="font-size: 15px; font-weight: bold; color: #1a4d80; margin-bottom: 6px;" id="${ControladorExtensionChrome.ID_TEXTO_PANTALLA_CARGA}">${mensaje}</div>
-          <div style="font-size: 12px; color: #555555;">Realizando consultas pausadas al servidor para evitar bloqueos...</div>
+        <div style="background-color: #ffffff; border: 1px solid #cccccc; border-radius: 8px; padding: 18px 28px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); text-align: center;">
+          <div style="font-size: 16px; font-weight: bold; color: #1a4d80;" id="${ControladorExtensionChrome.ID_TEXTO_PANTALLA_CARGA}">${mensaje}</div>
         </div>
       `;
       document.body.appendChild(pantalla);
@@ -317,6 +365,7 @@ export class ControladorExtensionChrome {
     );
     if (htmlRemoto.trim().length > 0) {
       this.cacheCorrelativasRaw.set(idElemento, htmlRemoto);
+      this.guardarCorrelativasEnAlmacenamientoLocal();
     }
     return htmlRemoto;
   }
@@ -677,9 +726,7 @@ export class ControladorExtensionChrome {
   private async alternarModoDiagrama(contenedor: HTMLElement): Promise<void> {
     if (!this.mostrandoDiagrama && !this.datosDiagramaPrecargados) {
       this.ejecutando = true;
-      this.mostrarPantallaDeCarga(
-        "Cargando grupos de materias para el diagrama...",
-      );
+      this.mostrarPantallaDeCarga(ControladorExtensionChrome.PORCENTAJE_INICIAL);
       try {
         const planActualizado = await this.ejecutarProgramaSobreDom(
           contenedor,
@@ -726,9 +773,9 @@ export class ControladorExtensionChrome {
 
     for (let indice = 0; indice < total; indice++) {
       const materia = materiasConCorrelativas[indice];
-      this.mostrarPantallaDeCarga(
-        `Cargando correlativas (${indice + 1} de ${total}): ${materia.obtenerNombre()}...`,
-      );
+      const porcentaje =
+        ((indice + 1) / total) * ControladorExtensionChrome.PORCENTAJE_COMPLETO;
+      this.mostrarPantallaDeCarga(porcentaje);
       const correlativas =
         await this.programaActual.consultarCorrelativasDeMateria(
           plan,
