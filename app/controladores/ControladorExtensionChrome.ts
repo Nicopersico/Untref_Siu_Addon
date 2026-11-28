@@ -389,7 +389,7 @@ export class ControladorExtensionChrome {
     const htmlGruposIndependientes =
       agrupamientosIndependientes.length > 0
         ? `
-          <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-top: 24px;">
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
             ${agrupamientosIndependientes
               .map((grupo) => this.construirHtmlGrupoIndependiente(grupo))
               .join("")}
@@ -398,9 +398,9 @@ export class ControladorExtensionChrome {
         : "";
 
     return `
-      <div style="margin-bottom: 24px;">
-        <h4 style="margin: 0 0 12px 0;">Diagrama de materias</h4>
-        <div style="display: flex; gap: 16px; overflow-x: auto; padding-bottom: 12px; align-items: stretch;">
+      <div style="margin-bottom: 20px;">
+        <h4 style="margin: 0 0 10px 0;">Diagrama de materias</h4>
+        <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; align-items: stretch;">
           ${htmlAnios}
         </div>
         ${htmlGruposIndependientes}
@@ -417,11 +417,11 @@ export class ControladorExtensionChrome {
       .join("");
 
     return `
-      <div style="display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;">
-        <div style="border: 1px solid #bbb; border-radius: 4px; background-color: #f5f5f5; padding: 8px 12px; font-weight: bold; text-align: left;">
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto;">
+        <div style="border: 1px solid #bbb; border-radius: 4px; background-color: #f5f5f5; padding: 6px 8px; font-weight: bold; text-align: center;">
           ${anio.obtenerNombre()}
         </div>
-        <div style="display: flex; gap: 8px; flex: 1; align-items: stretch;">
+        <div style="display: flex; gap: 6px; flex: 1; align-items: stretch;">
           ${htmlCuatrimestres}
         </div>
       </div>
@@ -437,11 +437,11 @@ export class ControladorExtensionChrome {
       .join("");
 
     return `
-      <div style="border: 1px solid #ccc; border-radius: 4px; background-color: #fff; padding: 10px 12px; min-width: 170px; display: flex; flex-direction: column;">
-        <div style="font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; text-align: center;">
+      <div style="border: 1px solid #ccc; border-radius: 4px; background-color: #fff; padding: 6px; width: max-content; display: flex; flex-direction: column;">
+        <div style="font-weight: bold; margin-bottom: 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; text-align: center; font-size: 12px; white-space: nowrap;">
           ${cuatrimestre.obtenerNombre()}
         </div>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
           ${htmlMaterias}
         </div>
       </div>
@@ -453,7 +453,7 @@ export class ControladorExtensionChrome {
     const htmlMaterias =
       materias.length > 0
         ? `
-          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
             ${materias
               .map((materia) => this.construirHtmlTarjetaMateria(materia))
               .join("")}
@@ -462,11 +462,11 @@ export class ControladorExtensionChrome {
         : `<div style="color: #777;">Sin materias disponibles</div>`;
 
     return `
-      <div style="border: 1px solid #bbb; border-radius: 4px; background-color: #fff; min-width: 300px; flex: 1;">
-        <div style="background-color: #f5f5f5; border-bottom: 1px solid #bbb; padding: 8px 12px; font-weight: bold;">
+      <div style="border: 1px solid #bbb; border-radius: 4px; background-color: #fff; width: fit-content; max-width: 100%;">
+        <div style="background-color: #f5f5f5; border-bottom: 1px solid #bbb; padding: 6px 10px; font-weight: bold;">
           ${grupo.obtenerNombre()}
         </div>
-        <div style="padding: 10px 12px;">
+        <div style="padding: 8px;">
           ${htmlMaterias}
         </div>
       </div>
@@ -478,11 +478,11 @@ export class ControladorExtensionChrome {
     const htmlLineas = this.dividirNombreEnLineasParaTarjeta(
       materia.obtenerNombre(),
     )
-      .map((linea) => `<div>${linea}</div>`)
+      .map((linea) => `<div style="white-space: nowrap;">${linea}</div>`)
       .join("");
 
     return `
-      <div style="border: 1px solid ${estiloTarjeta.borde}; border-radius: 6px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 8px 10px; text-align: center; line-height: 1.3; box-shadow: 0 1px 2px rgba(0,0,0,0.06); font-weight: ${estiloTarjeta.pesoFuente}; min-width: 140px;">
+      <div style="border: 1px solid ${estiloTarjeta.borde}; border-radius: 5px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 5px 7px; text-align: center; line-height: 1.25; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: ${estiloTarjeta.pesoFuente};">
         ${htmlLineas}
       </div>
     `;
