@@ -40,30 +40,4 @@ describe("Materia", () => {
       expect(segunda.compararCon(primera)).toBeGreaterThan(0);
     },
   );
-
-  test("deberia mantener su nombre original y ordenar sus submaterias cuando es una materia agrupadora", () => {
-    const submateriasDesordenadas = [
-      new Materia("Tópicos Avanzados (1802)", 5, 2),
-      new Materia("Introducción a la Robótica (1801)", 4, 1),
-      new Materia("Análisis de Datos (1803)", 4, 1),
-    ];
-
-    const materiaGenerica = Materia.crearAgrupadora(
-      "Materia Genérica: Asignatura Optativa de Ingeniería (1742)",
-      submateriasDesordenadas,
-    );
-
-    const materiaOrdenada = materiaGenerica.ordenarSubmaterias();
-
-    expect(materiaOrdenada.obtenerNombre()).toBe(
-      "Materia Genérica: Asignatura Optativa de Ingeniería (1742)",
-    );
-    expect(
-      materiaOrdenada.obtenerSubmaterias().map((m) => m.obtenerNombre()),
-    ).toEqual([
-      "Análisis de Datos (1803)",
-      "Introducción a la Robótica (1801)",
-      "Tópicos Avanzados (1802)",
-    ]);
-  });
 });

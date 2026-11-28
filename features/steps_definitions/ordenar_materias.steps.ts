@@ -2,6 +2,7 @@ import assert from "assert";
 import { Given, Then, When } from "@cucumber/cucumber";
 import { AdaptadorPlanDeEstudioSiu } from "../../app/adaptadores/AdaptadorPlanDeEstudioSiu";
 import { Materia } from "../../app/dominio/Materia";
+import { Programa } from "../../app/programa";
 import { MundoPlanEstudio } from "../support/world";
 
 const ENDPOINT_PLAN_ESTUDIO = "/grado/plan_estudio";
@@ -15,7 +16,7 @@ const HTML_PLAN_DESORDENADO = `
 `;
 
 const HTML_PLAN_CON_ACORDEONES = `
-<script type='text/javascript'>kernel.renderer.on_arrival({"op":"plan_estudio","info":{"id":"info_plan","url_optativas":"https:\\/\\/autogestion.untref.edu.ar\\/grado\\/plan_estudio\\/optativas"},"content":"<div class=\\"materia_generica accordion\\" id=\\"accordion12147\\" data-elemento=\\"5087\\" data-cargado=\\"false\\"><div class=\\"accordion-group\\"><div class=\\"accordion-heading\\"><a class=\\"materia_generica accordion-toggle\\" data-target=\\"#collapse12147\\"><b>Materia Gen\\u00e9rica:<\\/b> Asignatura Optativa de Tecnicaturas (1740)<\\/a><\\/div><div id=\\"collapse12147\\"><div class=\\"js-optativas\\"><\\/div><\\/div><\\/div><\\/div><div class=\\"materia_generica accordion\\" id=\\"accordion12148\\" data-elemento=\\"5088\\" data-cargado=\\"false\\"><div class=\\"accordion-group\\"><div class=\\"accordion-heading\\"><a class=\\"materia_generica accordion-toggle\\" data-target=\\"#collapse12148\\"><b>Materia Gen\\u00e9rica:<\\/b> Asignatura Optativa de Ingenier\\u00eda (1742)<\\/a><\\/div><div id=\\"collapse12148\\"><div class=\\"js-optativas\\"><\\/div><\\/div><\\/div><\\/div><table class=\\"table table-bordered table-condensed\\" summary=\\"Materias\\"><tbody><tr class=\\"materia\\"><td> Sistemas Operativos (1715)<\\/td><td>Materia<\\/td><td>2<\\/td><td>2do Cuatrimestre<\\/td><\\/tr><tr class=\\"materia\\"><td> \\u00c1lgebra I (1702)<\\/td><td>Materia<\\/td><td>1<\\/td><td>1er Cuatrimestre<\\/td><\\/tr><\\/tbody><\\/table>"});</script>
+<script type='text/javascript'>kernel.renderer.on_arrival({"op":"plan_estudio","info":{"id":"info_plan","url_optativas":"https:\\/\\/autogestion.untref.edu.ar\\/grado\\/plan_estudio\\/optativas"},"content":"<div class=\\"materia_generica accordion\\" id=\\"accordion12147\\" data-elemento=\\"5087\\" data-cargado=\\"false\\"><div class=\\"accordion-group\\"><div class=\\"accordion-heading\\"><a class=\\"materia_generica accordion-toggle\\" data-target=\\"#collapse12147\\"><b>Materia Gen\\u00e9rica:<\\/b> Asignatura Optativa de Tecnicaturas (1740)<\\/a><\\/div><div id=\\"collapse12147\\"><div class=\\"js-optativas\\"><\\/div><\\/div><\\/div><\\/div><div class=\\"accordion\\" id=\\"accordion12148\\" data-elemento=\\"5088\\" data-cargado=\\"false\\"><div class=\\"accordion-group\\"><div class=\\"accordion-heading\\"><a class=\\"accordion-toggle\\" data-target=\\"#collapse12148\\">Idioma Extranjero (9001)<\\/a><\\/div><div id=\\"collapse12148\\"><div class=\\"js-optativas\\"><\\/div><\\/div><\\/div><\\/div><table class=\\"table table-bordered table-condensed\\" summary=\\"Materias\\"><tbody><tr class=\\"materia\\"><td> Sistemas Operativos (1715)<\\/td><td>Materia<\\/td><td>2<\\/td><td>2do Cuatrimestre<\\/td><\\/tr><tr class=\\"materia\\"><td> \\u00c1lgebra I (1702)<\\/td><td>Materia<\\/td><td>1<\\/td><td>1er Cuatrimestre<\\/td><\\/tr><\\/tbody><\\/table>"});</script>
 `;
 
 const RESPUESTAS_ACORDEONES: Record<string, string> = {
@@ -103,8 +104,9 @@ When("el alumno consulta el plan de estudios", async function (this: MundoPlanEs
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
         this.respuestasOptativas[idElemento] ?? "",
     });
+    const programa = new Programa(adaptador);
     this.planOriginal = await adaptador.obtenerPlanDesdeHtml(this.htmlPagina);
-    this.planConsultado = this.planOriginal.ordenar();
+    this.planConsultado = await programa.consultarPlanDeEstudio(this.htmlPagina);
     this.errorProducido = null;
   } catch (error) {
     this.errorProducido = error as Error;
@@ -200,16 +202,10 @@ Then(
   "las materias se muestran ordenadas según los criterios establecidos",
   function (this: MundoPlanEstudio) {
     assert.ok(this.planConsultado);
-    const materiasDirectas = this.planConsultado
-      .obtenerMaterias()
-      .filter((materia) => !materia.tieneSubmaterias());
-    verificarOrdenCriterios(materiasDirectas);
+    verificarOrdenCriterios(this.planConsultado.obtenerMaterias());
 
-    const materiasAgrupadoras = this.planConsultado
-      .obtenerMaterias()
-      .filter((materia) => materia.tieneSubmaterias());
-    for (const agrupadora of materiasAgrupadoras) {
-      verificarOrdenCriterios(agrupadora.obtenerSubmaterias());
+    for (const subsistema of this.planConsultado.obtenerSubsistemas()) {
+      verificarOrdenCriterios(subsistema.obtenerMaterias());
     }
   },
 );
@@ -219,15 +215,9 @@ Then(
   function (this: MundoPlanEstudio) {
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
-    const agrupadorasOriginales = this.planOriginal
-      .obtenerMaterias()
-      .filter((m) => m.tieneSubmaterias());
-    const agrupadorasConsultadas = this.planConsultado
-      .obtenerMaterias()
-      .filter((m) => m.tieneSubmaterias());
     assert.strictEqual(
-      agrupadorasConsultadas.length,
-      agrupadorasOriginales.length,
+      this.planConsultado.obtenerSubsistemas().length,
+      this.planOriginal.obtenerSubsistemas().length,
     );
   },
 );
@@ -238,13 +228,11 @@ Then(
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
     const nombresOriginales = this.planOriginal
-      .obtenerMaterias()
-      .filter((m) => m.tieneSubmaterias())
-      .map((m) => m.obtenerNombre());
+      .obtenerSubsistemas()
+      .map((s) => s.obtenerNombre());
     const nombresConsultados = this.planConsultado
-      .obtenerMaterias()
-      .filter((m) => m.tieneSubmaterias())
-      .map((m) => m.obtenerNombre());
+      .obtenerSubsistemas()
+      .map((s) => s.obtenerNombre());
     assert.deepStrictEqual(nombresConsultados, nombresOriginales);
   },
 );
@@ -254,23 +242,19 @@ Then(
   function (this: MundoPlanEstudio) {
     assert.ok(this.planOriginal);
     assert.ok(this.planConsultado);
-    const agrupadorasOriginales = this.planOriginal
-      .obtenerMaterias()
-      .filter((m) => m.tieneSubmaterias());
-    const agrupadorasConsultadas = this.planConsultado
-      .obtenerMaterias()
-      .filter((m) => m.tieneSubmaterias());
+    const subsistemasOriginales = this.planOriginal.obtenerSubsistemas();
+    const subsistemasConsultados = this.planConsultado.obtenerSubsistemas();
 
-    for (let indice = 0; indice < agrupadorasOriginales.length; indice++) {
-      const submateriasOriginales = agrupadorasOriginales[indice]
-        .obtenerSubmaterias()
+    for (let indice = 0; indice < subsistemasOriginales.length; indice++) {
+      const materiasOriginales = subsistemasOriginales[indice]
+        .obtenerMaterias()
         .map((m) => m.obtenerNombre())
         .sort();
-      const submateriasConsultadas = agrupadorasConsultadas[indice]
-        .obtenerSubmaterias()
+      const materiasConsultadas = subsistemasConsultados[indice]
+        .obtenerMaterias()
         .map((m) => m.obtenerNombre())
         .sort();
-      assert.deepStrictEqual(submateriasConsultadas, submateriasOriginales);
+      assert.deepStrictEqual(materiasConsultadas, materiasOriginales);
     }
   },
 );

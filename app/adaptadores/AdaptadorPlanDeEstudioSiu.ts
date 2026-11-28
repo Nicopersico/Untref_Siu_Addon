@@ -1,8 +1,10 @@
 import { Materia } from "../dominio/Materia";
 import { PlanDeEstudio } from "../dominio/PlanDeEstudio";
+import { SistemaMaterias } from "../dominio/SistemaMaterias";
 import { PuertoOptativasSiu } from "../puertos/PuertoOptativasSiu";
+import { PuertoPlanDeEstudio } from "../puertos/PuertoPlanDeEstudio";
 
-export class AdaptadorPlanDeEstudioSiu {
+export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly PATRON_ON_ARRIVAL =
     /kernel\.renderer\.on_arrival\((\{[\s\S]*?\})\);/;
   private static readonly PATRON_ACORDEON =
@@ -28,11 +30,10 @@ export class AdaptadorPlanDeEstudioSiu {
 
   public async obtenerPlanDesdeHtml(htmlPagina: string): Promise<PlanDeEstudio> {
     const contenidoHtml = this.extraerContenidoDeOnArrival(htmlPagina);
-    const materiasDeAcordeones =
-      await this.extraerMateriasDeAcordeonesDesdeHtml(contenidoHtml);
-    const materiasDeTabla = this.extraerMateriasDesdeHtml(contenidoHtml);
+    const materiasPrincipales = this.extraerMateriasDesdeHtml(contenidoHtml);
+    const subsistemas = await this.extraerSubsistemasDesdeHtml(contenidoHtml);
 
-    return new PlanDeEstudio([...materiasDeAcordeones, ...materiasDeTabla]);
+    return new PlanDeEstudio(materiasPrincipales, subsistemas);
   }
 
   private extraerContenidoDeOnArrival(htmlPagina: string): string {
@@ -50,10 +51,10 @@ export class AdaptadorPlanDeEstudioSiu {
     return payloadJson.content ?? AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
   }
 
-  private async extraerMateriasDeAcordeonesDesdeHtml(
+  private async extraerSubsistemasDesdeHtml(
     contenidoHtml: string,
-  ): Promise<ReadonlyArray<Materia>> {
-    const materiasAgrupadoras: Materia[] = [];
+  ): Promise<ReadonlyArray<SistemaMaterias>> {
+    const subsistemas: SistemaMaterias[] = [];
     const expresionAcordeon = new RegExp(
       AdaptadorPlanDeEstudioSiu.PATRON_ACORDEON.source,
       "g",
@@ -71,17 +72,17 @@ export class AdaptadorPlanDeEstudioSiu {
         await this.puertoOptativas.obtenerHtmlOptativasPorElemento(idElemento);
       const htmlOptativasDesempaquetado =
         this.extraerContenidoDeOnArrival(htmlOptativas);
-      const submaterias = this.extraerMateriasDesdeHtml(
+      const materiasDelSubsistema = this.extraerMateriasDesdeHtml(
         htmlOptativasDesempaquetado,
       );
 
-      materiasAgrupadoras.push(
-        Materia.crearAgrupadora(nombreLimpio, submaterias),
+      subsistemas.push(
+        new SistemaMaterias(materiasDelSubsistema, nombreLimpio),
       );
       coincidencia = expresionAcordeon.exec(contenidoHtml);
     }
 
-    return materiasAgrupadoras;
+    return subsistemas;
   }
 
   private extraerMateriasDesdeHtml(

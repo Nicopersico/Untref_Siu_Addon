@@ -22,7 +22,7 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
       "Seminarios de Investigación",
     ],
   ])(
-    "deberia extraer las materias de la tabla y de cualquier acordeon con clase '%s' sin importar su nombre",
+    "deberia extraer las materias de la tabla y los subsistemas de cualquier acordeon con clase '%s' sin importar su nombre",
     async (claseDiv, claseEnlace, tituloHtml, nombreEsperado) => {
       const contenidoHtml = `<div class="${claseDiv}" id="accordion12147" data-elemento="5087" data-cargado="false"><div class="accordion-group"><div class="accordion-heading"><a class="${claseEnlace}" data-target="#collapse12147">${tituloHtml}\n </a></div><div id="collapse12147"><div class="js-optativas"></div></div></div></div><table class="table table-bordered table-condensed" summary="Materias"><tbody><tr class="materia"><td> Base de Datos (1717)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td></tr><tr class="correlatividades"></tr><tr class="materia"><td> Álgebra I (1702)</td><td>Materia</td><td>1</td><td>1er Cuatrimestre</td></tr><tr class="correlatividades"></tr></tbody></table>`;
 
@@ -56,20 +56,20 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
 
       const adaptador = new AdaptadorPlanDeEstudioSiu(puertoOptativasStub);
       const plan = await adaptador.obtenerPlanDesdeHtml(htmlPagina);
-      const planOrdenado = plan.ordenar();
 
-      const materias = planOrdenado.obtenerMaterias();
-      expect(materias.map((m) => m.obtenerNombre())).toEqual([
-        nombreEsperado,
-        "Álgebra I (1702)",
+      expect(plan.obtenerMaterias().map((m) => m.obtenerNombre())).toEqual([
         "Base de Datos (1717)",
+        "Álgebra I (1702)",
       ]);
 
+      const subsistemas = plan.obtenerSubsistemas();
+      expect(subsistemas).toHaveLength(1);
+      expect(subsistemas[0].obtenerNombre()).toBe(nombreEsperado);
       expect(
-        materias[0].obtenerSubmaterias().map((m) => m.obtenerNombre()),
+        subsistemas[0].obtenerMaterias().map((m) => m.obtenerNombre()),
       ).toEqual([
-        "Taller de Optativa A (1901)",
         "Taller de Optativa B (1902)",
+        "Taller de Optativa A (1901)",
       ]);
     },
   );

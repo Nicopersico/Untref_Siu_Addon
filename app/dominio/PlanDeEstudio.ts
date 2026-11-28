@@ -1,28 +1,35 @@
 import { Materia } from "./Materia";
+import { SistemaMaterias } from "./SistemaMaterias";
 
 export class PlanDeEstudio {
-  private readonly materias: ReadonlyArray<Materia>;
+  private readonly sistemaPrincipal: SistemaMaterias;
+  private readonly subsistemas: ReadonlyArray<SistemaMaterias>;
 
-  constructor(materias: ReadonlyArray<Materia>) {
-    this.materias = [...materias];
+  constructor(
+    materias: ReadonlyArray<Materia>,
+    subsistemas: ReadonlyArray<SistemaMaterias> = [],
+  ) {
+    this.sistemaPrincipal = new SistemaMaterias(materias);
+    this.subsistemas = [...subsistemas];
   }
 
   public obtenerMaterias(): ReadonlyArray<Materia> {
-    return [...this.materias];
+    return this.sistemaPrincipal.obtenerMaterias();
+  }
+
+  public obtenerSubsistemas(): ReadonlyArray<SistemaMaterias> {
+    return [...this.subsistemas];
   }
 
   public ordenar(): PlanDeEstudio {
-    const materiasAgrupadoras = this.materias
-      .filter((materia) => materia.tieneSubmaterias())
-      .map((materia) => materia.ordenarSubmaterias());
+    const sistemaPrincipalOrdenado = this.sistemaPrincipal.ordenar();
+    const subsistemasOrdenados = this.subsistemas.map((subsistema) =>
+      subsistema.ordenar(),
+    );
 
-    const materiasDirectasOrdenadas = this.materias
-      .filter((materia) => !materia.tieneSubmaterias())
-      .sort((primera, segunda) => primera.compararCon(segunda));
-
-    return new PlanDeEstudio([
-      ...materiasAgrupadoras,
-      ...materiasDirectasOrdenadas,
-    ]);
+    return new PlanDeEstudio(
+      sistemaPrincipalOrdenado.obtenerMaterias(),
+      subsistemasOrdenados,
+    );
   }
 }
