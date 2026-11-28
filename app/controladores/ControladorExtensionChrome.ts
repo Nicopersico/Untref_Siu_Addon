@@ -35,6 +35,8 @@ export class ControladorExtensionChrome {
     "Volver al listado de materias";
   private static readonly PATRON_URL_OPTATIVAS =
     /"url_optativas"\s*:\s*"([^"]+)"/;
+  private static readonly PATRON_URL_CORRELATIVAS =
+    /"url_correlativas"\s*:\s*"([^"]+)"/;
   private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
   private static readonly MAX_INTENTOS_ESPERA_PRECARGA = 40;
   private static readonly ATRIBUTO_CARGADO = "data-cargado";
@@ -42,6 +44,15 @@ export class ControladorExtensionChrome {
   private static readonly VALOR_CARGADO = "true";
   private static readonly RUTA_OPTATIVAS_POR_DEFECTO =
     "/grado/plan_estudio/optativas";
+  private static readonly RUTA_CORRELATIVAS_POR_DEFECTO =
+    "/grado/plan_estudio/correlativas";
+  private static readonly CLASE_BOTON_INFO_CORRELATIVAS =
+    "untref-addon-btn-correlativas";
+  private static readonly CLASE_POPOVER_CORRELATIVAS =
+    "untref-addon-popover-correlativas";
+  private static readonly ATRIBUTO_NOMBRE_MATERIA = "data-nombre-materia";
+  private static readonly TEXTO_SIN_CORRELATIVAS = "Sin correlativas";
+  private static readonly TEXTO_CARGANDO_CORRELATIVAS = "Cargando...";
   private static readonly PATRON_BARRAS_ESCAPADAS = /\\\//g;
   private static readonly BARRA_SIMPLE = "/";
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
@@ -63,7 +74,10 @@ export class ControladorExtensionChrome {
 
   private ejecutando = false;
   private mostrandoDiagrama = false;
+  private programaActual: Programa | null = null;
+  private planActual: PlanDeEstudio | null = null;
   private readonly cacheOptativas: Map<string, string> = new Map();
+  private readonly cacheCorrelativasRaw: Map<string, string> = new Map();
 
   public iniciar(): void {
     void this.procesarPaginaActual();
@@ -159,10 +173,77 @@ export class ControladorExtensionChrome {
     const adaptador = new AdaptadorPlanDeEstudioSiu({
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
         this.obtenerHtmlOptativas(contenedor, idElemento),
+      obtenerHtmlCorrelativasPorElemento: async (idElemento: string) =>
+        this.obtenerHtmlCorrelativas(idElemento),
     });
     const programa = new Programa(adaptador);
+    const plan = await programa.consultarPlanDeEstudio(contenedor.innerHTML);
+    this.programaActual = programa;
+    this.planActual = plan;
 
-    return programa.consultarPlanDeEstudio(contenedor.innerHTML);
+    return plan;
+  }
+
+  private async obtenerHtmlCorrelativas(idElemento: string): Promise<string> {
+    const enCache = this.cacheCorrelativasRaw.get(idElemento);
+    if (enCache !== undefined) {
+      return enCache;
+    }
+
+    const htmlRemoto = await this.consultarCorrelativasPorRed(idElemento);
+    this.cacheCorrelativasRaw.set(idElemento, htmlRemoto);
+    return htmlRemoto;
+  }
+
+  private async consultarCorrelativasPorRed(
+    idElemento: string,
+  ): Promise<string> {
+    if (window.location.protocol === "file:") {
+      return "";
+    }
+
+    const urlCorrelativas =
+      this.extraerUrlCorrelativasDeScripts() ||
+      `${window.location.origin}${ControladorExtensionChrome.RUTA_CORRELATIVAS_POR_DEFECTO}`;
+
+    try {
+      const cuerpo = new URLSearchParams({
+        elemento: idElemento,
+        elemento_padre: "",
+      });
+      const respuesta = await fetch(urlCorrelativas, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "X-Requested-With": "XMLHttpRequest",
+          Accept: "application/json, text/javascript, */*; q=0.01",
+        },
+        body: cuerpo.toString(),
+        credentials: "same-origin",
+      });
+      if (!respuesta.ok) {
+        return "";
+      }
+      return await respuesta.text();
+    } catch {
+      return "";
+    }
+  }
+
+  private extraerUrlCorrelativasDeScripts(): string {
+    const htmlCompleto = document.documentElement.innerHTML;
+    const coincidencia =
+      ControladorExtensionChrome.PATRON_URL_CORRELATIVAS.exec(htmlCompleto);
+    if (!coincidencia) {
+      return "";
+    }
+
+    return coincidencia[
+      ControladorExtensionChrome.INDICE_PRIMER_GRUPO
+    ].replace(
+      ControladorExtensionChrome.PATRON_BARRAS_ESCAPADAS,
+      ControladorExtensionChrome.BARRA_SIMPLE,
+    );
   }
 
   private async obtenerHtmlOptativas(
@@ -384,6 +465,73 @@ export class ControladorExtensionChrome {
 
     contenedorDiagrama.innerHTML = this.construirHtmlDiagramaMaterias(plan);
     this.vincularEventoBotonDiagrama(contenedor);
+    this.vincularEventosBotonesCorrelativas(contenedorDiagrama);
+  }
+
+  private vincularEventosBotonesCorrelativas(
+    contenedorDiagrama: HTMLElement,
+  ): void {
+    const botonesInfo = Array.from(
+      contenedorDiagrama.querySelectorAll<HTMLElement>(
+        `.${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}`,
+      ),
+    );
+
+    for (const boton of botonesInfo) {
+      const popover = boton.parentElement?.querySelector<HTMLElement>(
+        `.${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}`,
+      );
+      const nombreMateria =
+        boton.getAttribute(
+          ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA,
+        ) ?? "";
+      if (!popover || nombreMateria.length === 0) {
+        continue;
+      }
+
+      boton.addEventListener("mouseenter", () => {
+        popover.style.display = "block";
+        void this.cargarYRenderizarPopoverCorrelativas(popover, nombreMateria);
+      });
+
+      boton.parentElement?.addEventListener("mouseleave", () => {
+        popover.style.display = "none";
+      });
+    }
+  }
+
+  private async cargarYRenderizarPopoverCorrelativas(
+    popover: HTMLElement,
+    nombreMateria: string,
+  ): Promise<void> {
+    if (!this.programaActual || !this.planActual) {
+      return;
+    }
+
+    const correlativas =
+      await this.programaActual.consultarCorrelativasDeMateria(
+        this.planActual,
+        nombreMateria,
+      );
+
+    if (correlativas.length === 0) {
+      popover.innerHTML = `<div style="color: #666; font-weight: normal;">${ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS}</div>`;
+      return;
+    }
+
+    const itemsHtml = correlativas
+      .map((correlativa) => {
+        const estiloTachado = correlativa.estaAprobada()
+          ? "text-decoration: line-through; color: #2e7d32;"
+          : "color: #333;";
+        return `<div style="padding: 2px 0; white-space: nowrap; ${estiloTachado}">• ${correlativa.obtenerNombre()}</div>`;
+      })
+      .join("");
+
+    popover.innerHTML = `
+      <div style="font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 3px; margin-bottom: 4px; color: #222;">Correlativas</div>
+      ${itemsHtml}
+    `;
   }
 
   private vincularEventoBotonDiagrama(contenedor: HTMLElement): void {
@@ -610,10 +758,19 @@ export class ControladorExtensionChrome {
     )
       .map((linea) => `<div style="white-space: nowrap;">${linea}</div>`)
       .join("");
+    const nombreEscapado = materia.obtenerNombre().replace(/"/g, "&quot;");
+    const textoInicialPopover =
+      materia.obtenerIdElemento().length > 0 || materia.tieneCorrelativas()
+        ? ControladorExtensionChrome.TEXTO_CARGANDO_CORRELATIVAS
+        : ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS;
 
     return `
-      <div style="border: 1px solid ${estiloTarjeta.borde}; border-radius: 5px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 5px 7px; text-align: center; line-height: 1.25; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: ${estiloTarjeta.pesoFuente};">
+      <div style="position: relative; border: 1px solid ${estiloTarjeta.borde}; border-radius: 5px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 6px 18px 5px 7px; text-align: center; line-height: 1.25; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: ${estiloTarjeta.pesoFuente};">
+        <span class="${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}" ${ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA}="${nombreEscapado}" title="Ver correlativas" style="position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: 9px; line-height: 12px; text-align: center; cursor: pointer; font-weight: bold; opacity: 0.75; user-select: none;">i</span>
         ${htmlLineas}
+        <div class="${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}" style="display: none; position: absolute; top: 18px; right: 2px; z-index: 9999; background-color: #ffffff; border: 1px solid #bbb; border-radius: 5px; padding: 6px 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.18); text-align: left; font-size: 11px; line-height: 1.35; font-weight: normal; min-width: 150px;">
+          <div style="color: #666;">${textoInicialPopover}</div>
+        </div>
       </div>
     `;
   }
