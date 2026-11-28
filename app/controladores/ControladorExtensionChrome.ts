@@ -156,33 +156,21 @@ export class ControladorExtensionChrome {
       return;
     }
 
-    const necesitaPrecargaRed =
-      this.hayAcordeonesSinCargarEnDom(contenedor);
-    if (necesitaPrecargaRed) {
-      this.mostrarPantallaDeCarga("Cargando datos del plan de estudios...");
-    }
+    const planOrdenado = await this.ejecutarProgramaSobreDom(contenedor, false);
 
-    try {
-      const planOrdenado = await this.ejecutarProgramaSobreDom(contenedor);
-
-      if (necesitaOrdenarPrincipal) {
-        this.reordenarCuerpoDeTabla(
-          cuerpoTablaPrincipal,
-          planOrdenado.obtenerMaterias(),
-        );
-      }
-
-      this.reordenarAcordeonesCargados(
-        contenedor,
-        planOrdenado.obtenerAgrupamientos(),
+    if (necesitaOrdenarPrincipal) {
+      this.reordenarCuerpoDeTabla(
+        cuerpoTablaPrincipal,
+        planOrdenado.obtenerMaterias(),
       );
-
-      this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
-    } finally {
-      if (necesitaPrecargaRed) {
-        this.ocultarPantallaDeCarga();
-      }
     }
+
+    this.reordenarAcordeonesCargados(
+      contenedor,
+      planOrdenado.obtenerAgrupamientos(),
+    );
+
+    this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
   }
 
   private hayAcordeonesSinCargarEnDom(contenedor: HTMLElement): boolean {
@@ -266,10 +254,15 @@ export class ControladorExtensionChrome {
 
   private async ejecutarProgramaSobreDom(
     contenedor: HTMLElement,
+    permitirPrecargaPorRed: boolean,
   ): Promise<PlanDeEstudio> {
     const adaptador = new AdaptadorPlanDeEstudioSiu({
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
-        this.obtenerHtmlOptativas(contenedor, idElemento),
+        this.obtenerHtmlOptativas(
+          contenedor,
+          idElemento,
+          permitirPrecargaPorRed,
+        ),
       obtenerHtmlCorrelativasPorElemento: async (
         idElemento: string,
         idElementoPadre?: string,
@@ -383,6 +376,7 @@ export class ControladorExtensionChrome {
   private async obtenerHtmlOptativas(
     contenedor: HTMLElement,
     idElemento: string,
+    permitirPrecargaPorRed: boolean,
   ): Promise<string> {
     const acordeon = contenedor.querySelector<HTMLElement>(
       `.accordion[data-elemento="${idElemento}"]`,
@@ -402,6 +396,10 @@ export class ControladorExtensionChrome {
     const enCache = this.cacheOptativas.get(idElemento);
     if (enCache !== undefined) {
       return enCache;
+    }
+
+    if (!permitirPrecargaPorRed) {
+      return "";
     }
 
     const htmlRemoto = await this.consultarOptativasPorRed(idElemento);
@@ -679,9 +677,40 @@ export class ControladorExtensionChrome {
     }
 
     boton.addEventListener("click", () => {
-      this.mostrandoDiagrama = !this.mostrandoDiagrama;
-      this.aplicarVisibilidadModoDiagrama(contenedor);
+      void this.alternarModoDiagrama(contenedor);
     });
+  }
+
+  private async alternarModoDiagrama(contenedor: HTMLElement): Promise<void> {
+    if (!this.mostrandoDiagrama) {
+      const necesitaPrecarga = this.hayAcordeonesSinCargarEnDom(contenedor);
+      if (necesitaPrecarga) {
+        this.ejecutando = true;
+        this.mostrarPantallaDeCarga(
+          "Cargando grupos de materias para el diagrama...",
+        );
+        try {
+          const planActualizado = await this.ejecutarProgramaSobreDom(
+            contenedor,
+            true,
+          );
+          this.reordenarAcordeonesCargados(
+            contenedor,
+            planActualizado.obtenerAgrupamientos(),
+          );
+          this.mostrandoDiagrama = true;
+          this.renderizarPanelMetricasYDiagrama(contenedor, planActualizado);
+          this.aplicarVisibilidadModoDiagrama(contenedor);
+          return;
+        } finally {
+          this.ocultarPantallaDeCarga();
+          this.ejecutando = false;
+        }
+      }
+    }
+
+    this.mostrandoDiagrama = !this.mostrandoDiagrama;
+    this.aplicarVisibilidadModoDiagrama(contenedor);
   }
 
   private aplicarVisibilidadModoDiagrama(contenedor: HTMLElement): void {
