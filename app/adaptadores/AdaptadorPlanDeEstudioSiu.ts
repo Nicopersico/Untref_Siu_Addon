@@ -15,9 +15,13 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly PATRON_FILA_MATERIA =
     /<tr class="materia">\s*<td>([\s\S]*?)<\/td>\s*<td>[\s\S]*?<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>(?:\s*<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>)?([\s\S]*?)<\/tr>/g;
   private static readonly PATRON_ID_CORRELATIVAS =
-    /\bver_correlatividades\b[^>]*data-elemento="([^"]+)"/;
+    /<a\s+[^>]*\bver_correlatividades\b[^>]*>/;
+  private static readonly PATRON_ATRIBUTO_DATA_ELEMENTO =
+    /\bdata-elemento="([^"]+)"/;
   private static readonly PATRON_CELDA_CORRELATIVA_SIU =
     /<td\s+[^>]*class="[^"]*\btd-mat-req\b[^"]*"[^>]*>([\s\S]*?)<\/td>(?:\s*<td\s+[^>]*class="[^"]*\btd-mat-cond\b[^"]*"[^>]*>([\s\S]*?)<\/td>)?/g;
+  private static readonly PATRON_FILA_TABLA_CORRELATIVA =
+    /<tr[^>]*>\s*<td(?![^>]*\bcolspan\b)[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*>[\s\S]*?<\/td>\s*<\/tr>/g;
   private static readonly PATRON_ITEM_CORRELATIVA =
     /<li\s+[^>]*data-correlativa="true"[^>]*data-estado="([^"]*)"[^>]*>([\s\S]*?)<\/li>/g;
   private static readonly ESTADO_APROBADA = "Aprobada";
@@ -237,8 +241,14 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   }
 
   private extraerIdElementoCorrelativas(restoFilaHtml: string): string {
-    const coincidencia =
+    const enlace =
       AdaptadorPlanDeEstudioSiu.PATRON_ID_CORRELATIVAS.exec(restoFilaHtml);
+    if (!enlace) {
+      return AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+    }
+
+    const coincidencia =
+      AdaptadorPlanDeEstudioSiu.PATRON_ATRIBUTO_DATA_ELEMENTO.exec(enlace[0]);
     if (!coincidencia) {
       return AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
     }
@@ -255,7 +265,19 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       return correlativasPorItem;
     }
 
-    return this.extraerCorrelativasDesdeTablaSiu(fragmentoHtml);
+    const correlativasPorClaseSiu =
+      this.extraerCorrelativasPorPatronCelda(
+        fragmentoHtml,
+        AdaptadorPlanDeEstudioSiu.PATRON_CELDA_CORRELATIVA_SIU,
+      );
+    if (correlativasPorClaseSiu.length > 0) {
+      return correlativasPorClaseSiu;
+    }
+
+    return this.extraerCorrelativasPorPatronCelda(
+      fragmentoHtml,
+      AdaptadorPlanDeEstudioSiu.PATRON_FILA_TABLA_CORRELATIVA,
+    );
   }
 
   private extraerCorrelativasDesdeItems(
@@ -296,14 +318,13 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
     return correlativas;
   }
 
-  private extraerCorrelativasDesdeTablaSiu(
+  private extraerCorrelativasPorPatronCelda(
     fragmentoHtml: string,
+    patron: RegExp,
   ): ReadonlyArray<Materia> {
     const correlativas: Materia[] = [];
     const nombresVistos = new Set<string>();
-    const expresionCelda = this.crearExpresionGlobal(
-      AdaptadorPlanDeEstudioSiu.PATRON_CELDA_CORRELATIVA_SIU,
-    );
+    const expresionCelda = this.crearExpresionGlobal(patron);
 
     let coincidencia = expresionCelda.exec(fragmentoHtml);
     while (coincidencia !== null) {

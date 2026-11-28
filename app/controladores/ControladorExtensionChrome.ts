@@ -173,8 +173,10 @@ export class ControladorExtensionChrome {
     const adaptador = new AdaptadorPlanDeEstudioSiu({
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
         this.obtenerHtmlOptativas(contenedor, idElemento),
-      obtenerHtmlCorrelativasPorElemento: async (idElemento: string) =>
-        this.obtenerHtmlCorrelativas(idElemento),
+      obtenerHtmlCorrelativasPorElemento: async (
+        idElemento: string,
+        idElementoPadre?: string,
+      ) => this.obtenerHtmlCorrelativas(contenedor, idElemento, idElementoPadre),
     });
     const programa = new Programa(adaptador);
     const plan = await programa.consultarPlanDeEstudio(contenedor.innerHTML);
@@ -184,19 +186,49 @@ export class ControladorExtensionChrome {
     return plan;
   }
 
-  private async obtenerHtmlCorrelativas(idElemento: string): Promise<string> {
+  private async obtenerHtmlCorrelativas(
+    contenedor: HTMLElement,
+    idElemento: string,
+    idElementoPadre: string = "",
+  ): Promise<string> {
+    const enlaceCorrelativas = contenedor.querySelector<HTMLElement>(
+      `a.ver_correlatividades[data-elemento="${idElemento}"]`,
+    );
+    const filaMateria = enlaceCorrelativas?.closest("tr.materia");
+    const filaCorrelatividades =
+      filaMateria?.nextElementSibling as HTMLElement | null;
+
+    if (
+      filaCorrelatividades &&
+      filaCorrelatividades.classList.contains(
+        ControladorExtensionChrome.CLASE_CORRELATIVIDADES,
+      ) &&
+      filaCorrelatividades.querySelector("td")
+    ) {
+      return filaCorrelatividades.innerHTML;
+    }
+
     const enCache = this.cacheCorrelativasRaw.get(idElemento);
     if (enCache !== undefined) {
       return enCache;
     }
 
-    const htmlRemoto = await this.consultarCorrelativasPorRed(idElemento);
-    this.cacheCorrelativasRaw.set(idElemento, htmlRemoto);
+    const elementoPadre =
+      enlaceCorrelativas?.getAttribute("data-elemento-padre") ??
+      idElementoPadre;
+    const htmlRemoto = await this.consultarCorrelativasPorRed(
+      idElemento,
+      elementoPadre,
+    );
+    if (htmlRemoto.trim().length > 0) {
+      this.cacheCorrelativasRaw.set(idElemento, htmlRemoto);
+    }
     return htmlRemoto;
   }
 
   private async consultarCorrelativasPorRed(
     idElemento: string,
+    idElementoPadre: string = "",
   ): Promise<string> {
     if (window.location.protocol === "file:") {
       return "";
@@ -209,7 +241,7 @@ export class ControladorExtensionChrome {
     try {
       const cuerpo = new URLSearchParams({
         elemento: idElemento,
-        elemento_padre: "",
+        elemento_padre: idElementoPadre,
       });
       const respuesta = await fetch(urlCorrelativas, {
         method: "POST",

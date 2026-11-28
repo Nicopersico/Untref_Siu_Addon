@@ -144,4 +144,35 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
     );
     expect(correlativasAlgebra).toEqual([]);
   });
+
+  test("deberia extraer correlativas desde cualquier fila de tabla devuelta por el servidor aunque no tenga la clase td-mat-req", async () => {
+    const htmlTabla = `<table class="table" summary="Materias"><tbody><tr class="materia"><td> Álgebra II (1705)</td><td>Materia</td><td>1</td><td>2do Cuatrimestre</td><td>Aprobado (Aprobado)</td><td>Regularidad</td><td>4.00</td><td></td><td class="centrado"><a class="btn btn-info btn-mini ver_correlatividades" data-completo="false" data-elemento="1558" data-elemento-padre="">Ver</a></td></tr></tbody></table>`;
+
+    const respuestaServidorJson = JSON.stringify({
+      cod: 1,
+      cont: `
+        <table class="table table-bordered table-condensed table-correlativas">
+          <thead><tr><th>Actividad</th><th>Condición</th></tr></thead>
+          <tbody>
+            <tr><td>Álgebra I (1702)</td><td>Regularizada</td></tr>
+          </tbody>
+        </table>
+      `,
+    });
+
+    const adaptador = new AdaptadorPlanDeEstudioSiu({
+      obtenerHtmlOptativasPorElemento: async () => "",
+      obtenerHtmlCorrelativasPorElemento: async (idElemento: string) =>
+        idElemento === "1558" ? respuestaServidorJson : "",
+    });
+
+    const plan = await adaptador.obtenerPlanDesdeHtml(htmlTabla);
+    const materia = plan.obtenerMaterias()[0];
+    expect(materia.obtenerIdElemento()).toBe("1558");
+
+    const correlativas = await adaptador.obtenerCorrelativasDeMateria(materia);
+    expect(correlativas.map((c) => c.obtenerNombre())).toEqual([
+      "Álgebra I (1702)",
+    ]);
+  });
 });
