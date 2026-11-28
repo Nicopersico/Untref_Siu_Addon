@@ -921,6 +921,7 @@ export class ControladorExtensionChrome {
         <span style="border: 1px solid #81c784; border-radius: 4px; background-color: #e8f5e9; color: #1b5e20; padding: 2px 8px; font-weight: 600;">Aprobada</span>
         <span style="border: 1px solid #64b5f6; border-radius: 4px; background-color: #e3f2fd; color: #0d47a1; padding: 2px 8px; font-weight: 600;">Regularizada</span>
         <span style="border: 1px solid #ffd54f; border-radius: 4px; background-color: #fff9c4; color: #7f6000; padding: 2px 8px; font-weight: 600;">En curso</span>
+        <span style="border: 1px solid #9575cd; border-radius: 4px; background-color: #B39DDB; color: #311b92; padding: 2px 8px; font-weight: 600;">Disponible</span>
         <span style="border: 1px solid #d0d7de; border-radius: 4px; background-color: #fafafa; color: #333333; padding: 2px 8px;">Pendiente</span>
       </div>
     `;
@@ -998,19 +999,44 @@ export class ControladorExtensionChrome {
     )
       .map((linea) => `<div style="white-space: nowrap;">${linea}</div>`)
       .join("");
+    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
+    const mostrarBotonInfo =
+      correlativas.length > 0 ||
+      (!this.datosDiagramaPrecargados &&
+        materia.obtenerIdElemento().length > 0);
+    const paddingTarjeta = mostrarBotonInfo ? "6px 18px 5px 7px" : "5px 7px";
+    const htmlBotonYPopover = mostrarBotonInfo
+      ? this.construirHtmlBotonYPopoverCorrelativas(materia)
+      : "";
+
+    return `
+      <div style="position: relative; border: 1px solid ${estiloTarjeta.borde}; border-radius: 5px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: ${paddingTarjeta}; text-align: center; line-height: 1.25; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: ${estiloTarjeta.pesoFuente};">
+        ${htmlBotonYPopover}
+        ${htmlLineas}
+      </div>
+    `;
+  }
+
+  private construirHtmlBotonYPopoverCorrelativas(materia: Materia): string {
     const nombreEscapado = materia.obtenerNombre().replace(/"/g, "&quot;");
     const htmlContenidoPopover =
       this.construirHtmlContenidoPopoverCorrelativas(materia);
 
     return `
-      <div style="position: relative; border: 1px solid ${estiloTarjeta.borde}; border-radius: 5px; background-color: ${estiloTarjeta.fondo}; color: ${estiloTarjeta.texto}; padding: 6px 18px 5px 7px; text-align: center; line-height: 1.25; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: ${estiloTarjeta.pesoFuente};">
-        <span class="${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}" ${ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA}="${nombreEscapado}" title="Ver correlativas" style="position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: 9px; line-height: 12px; text-align: center; cursor: pointer; font-weight: bold; opacity: 0.75; user-select: none;">i</span>
-        ${htmlLineas}
-        <div class="${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}" style="display: none; position: absolute; top: 18px; right: 2px; z-index: 9999; background-color: #ffffff; border: 1px solid #bbb; border-radius: 5px; padding: 6px 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.18); text-align: left; font-size: 11px; line-height: 1.35; font-weight: normal; min-width: 150px;">
-          ${htmlContenidoPopover}
-        </div>
+      <span class="${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}" ${ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA}="${nombreEscapado}" title="Ver correlativas" style="position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: 9px; line-height: 12px; text-align: center; cursor: pointer; font-weight: bold; opacity: 0.75; user-select: none;">i</span>
+      <div class="${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}" style="display: none; position: absolute; top: 18px; right: 2px; z-index: 9999; background-color: #ffffff; border: 1px solid #bbb; border-radius: 5px; padding: 6px 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.18); text-align: left; font-size: 11px; line-height: 1.35; font-weight: normal; min-width: 150px;">
+        ${htmlContenidoPopover}
       </div>
     `;
+  }
+
+  private obtenerCorrelativasDeMateriaEnCache(
+    materia: Materia,
+  ): ReadonlyArray<Materia> {
+    return (
+      this.cacheCorrelativasPorMateria.get(materia.obtenerNombre()) ??
+      materia.obtenerCorrelativas()
+    );
   }
 
   private dividirNombreEnLineasParaTarjeta(
@@ -1155,12 +1181,37 @@ export class ControladorExtensionChrome {
       };
     }
 
+    if (this.estaDisponibleParaCursar(materia)) {
+      return {
+        borde: "#9575cd",
+        fondo: "#B39DDB",
+        texto: "#311b92",
+        pesoFuente: "600",
+      };
+    }
+
     return {
       borde: "#d0d7de",
       fondo: "#fafafa",
       texto: "#333333",
       pesoFuente: "normal",
     };
+  }
+
+  private estaDisponibleParaCursar(materia: Materia): boolean {
+    if (materia.obtenerIdElemento().length === 0) {
+      return true;
+    }
+
+    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
+    if (correlativas.length === 0) {
+      return this.datosDiagramaPrecargados;
+    }
+
+    return correlativas.every(
+      (correlativa) =>
+        correlativa.estaAprobada() || correlativa.estaRegularizada(),
+    );
   }
 
   private construirHtmlListaMaterias(
