@@ -40,7 +40,7 @@ export class ControladorExtensionChrome {
     /"url_optativas"\s*:\s*"([^"]+)"/;
   private static readonly PATRON_URL_CORRELATIVAS =
     /"url_correlativas"\s*:\s*"([^"]+)"/;
-  private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 350;
+  private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 100;
   private static readonly CLAVE_STORAGE_CORRELATIVAS =
     "untref_addon_correlativas_v1";
   private static readonly PORCENTAJE_INICIAL = 0;
@@ -289,7 +289,7 @@ export class ControladorExtensionChrome {
       const esperaNecesaria = Math.max(
         0,
         ControladorExtensionChrome.DEMORA_MINIMA_ENTRE_PETICIONES_MS -
-          transcurrido,
+        transcurrido,
       );
 
       if (this.marcaUltimaPeticionRed > 0 && esperaNecesaria > 0) {
@@ -886,8 +886,8 @@ export class ControladorExtensionChrome {
     const htmlAnios =
       anios.length > 0
         ? anios
-            .map((anio) => this.construirHtmlColumnaAnio(anio))
-            .join("")
+          .map((anio) => this.construirHtmlColumnaAnio(anio))
+          .join("")
         : `<div class="alert alert-info" style="margin: 0;">El plan de estudios no contiene materias para mostrar en el diagrama.</div>`;
 
     const htmlGruposIndependientes =
@@ -895,8 +895,8 @@ export class ControladorExtensionChrome {
         ? `
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
             ${agrupamientosIndependientes
-              .map((grupo) => this.construirHtmlGrupoIndependiente(grupo))
-              .join("")}
+          .map((grupo) => this.construirHtmlGrupoIndependiente(grupo))
+          .join("")}
           </div>
         `
         : "";
@@ -974,8 +974,8 @@ export class ControladorExtensionChrome {
         ? `
           <div style="display: flex; flex-wrap: wrap; gap: 6px;">
             ${materias
-              .map((materia) => this.construirHtmlTarjetaMateria(materia))
-              .join("")}
+          .map((materia) => this.construirHtmlTarjetaMateria(materia))
+          .join("")}
           </div>
         `
         : `<div style="color: #777;">Sin materias disponibles</div>`;
