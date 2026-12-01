@@ -37,3 +37,13 @@ Característica: Visualización de correlativas por materia
     Dado que la materia "Álgebra" no tiene materias correlativas
     Cuando el alumno pasa el cursor sobre el botón "i" de "Álgebra"
     Entonces se muestra el mensaje "Sin correlativas"
+
+  Escenario: Tachar las materias correlativas aprobadas por Equivalencia
+    Dado que la materia "Ingeniería de Software" tiene las siguientes correlativas:
+      | codigo | nombre                      | estado       |
+      | 001    | Algoritmos y Programación I | Equivalencia |
+      | 003    | Bases de Datos              | Pendiente    |
+    Cuando el alumno pasa el cursor sobre el botón "i" de "Ingeniería de Software"
+    Entonces se despliega el listado de correlativas
+    Y la materia "Algoritmos y Programación I" se muestra tachada
+    Y la materia "Bases de Datos" se muestra sin tachar

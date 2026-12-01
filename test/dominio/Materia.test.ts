@@ -45,6 +45,7 @@ describe("Materia", () => {
     ["Examen", true, false],
     ["Promocion", true, false],
     ["Promoción", true, false],
+    ["Equivalencia", true, false],
     ["Regularidad", false, true],
     ["EnCurso", false, false],
     ["", false, false],

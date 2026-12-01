@@ -39,3 +39,17 @@ Característica: metricas_alumno
     Y el alumno tiene 2 materias con origen "Examen" y 0 materias con origen "Regularidad" en "Actividades Extracurriculares"
     Cuando consulta sus métricas académicas
     Entonces el sistema contabiliza 2 materias aprobadas en el conteo total
+
+  Escenario: Informe total de avance de la carrera con materias aprobadas por Equivalencia
+    Dado que el plan de estudios tiene 4 materias obligatorias
+    Y el alumno tiene 2 materias obligatorias con origen "Equivalencia" y 1 materia obligatoria con origen "Regularidad"
+    Cuando consulta sus métricas académicas
+    Entonces el informe total muestra "APROBADAS: 2 de 4 (50%)"
+    Y el informe total muestra "REGULARIZADAS: 1 (75%)"
+
+  Escenario: Contabilizar materias optativas con origen Equivalencia según la regla de cumplimiento del accordion-group
+    Dado que el accordion-group "Optativas Área A" tiene la regla de cumplimiento "Tener 1 actividades aprobadas"
+    Y el alumno tiene 2 materias con origen "Equivalencia" y 0 materias con origen "Regularidad" en "Optativas Área A"
+    Cuando consulta sus métricas académicas
+    Entonces el sistema contabiliza 1 materias aprobadas y 0 materias regularizadas para "Optativas Área A" en el conteo total
+    Y el grupo "Optativas Área A" figura con estado de cumplimiento "Cumplido (1/1)"

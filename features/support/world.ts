@@ -7,8 +7,7 @@ export interface ConfiguracionGrupoMuestra {
   nombre: string;
   regla: string;
   disponibles: number;
-  aprobadas: number;
-  regularizadas: number;
+  origenesMaterias: string[];
 }
 
 export class MundoPlanEstudio extends World {
@@ -27,8 +26,7 @@ export class MundoPlanEstudio extends World {
   public errorProducido: Error | null = null;
 
   public cantidadObligatorias = 0;
-  public obligatoriasAprobadas = 0;
-  public obligatoriasRegularizadas = 0;
+  public origenesObligatorias: string[] = [];
   public gruposConfigurados: Map<string, ConfiguracionGrupoMuestra> = new Map();
 }
 

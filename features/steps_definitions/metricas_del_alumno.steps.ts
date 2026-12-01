@@ -6,11 +6,19 @@ import { ConfiguracionGrupoMuestra, MundoPlanEstudio } from "../support/world";
 
 const ANIO_PRUEBA = 1;
 const CUATRIMESTRE_PRUEBA = 1;
-const ORIGEN_EXAMEN = "Examen";
-const ORIGEN_REGULARIDAD = "Regularidad";
 const ORIGEN_VACIO = "";
 const REGLA_SIN_DEFINIR = "";
 const PREFIJO_ID_ELEMENTO = "elem_";
+
+function agregarOrigenes(
+  listaOrigenes: string[],
+  cantidad: number,
+  origen: string,
+): void {
+  for (let i = 0; i < cantidad; i++) {
+    listaOrigenes.push(origen);
+  }
+}
 
 function obtenerOCrearGrupo(
   mundo: MundoPlanEstudio,
@@ -25,8 +33,7 @@ function obtenerOCrearGrupo(
     nombre: nombreGrupo,
     regla: REGLA_SIN_DEFINIR,
     disponibles: 0,
-    aprobadas: 0,
-    regularizadas: 0,
+    origenesMaterias: [],
   };
   mundo.gruposConfigurados.set(nombreGrupo, nuevo);
   return nuevo;
@@ -42,15 +49,7 @@ function construirHtmlPlanYMaterias(mundo: MundoPlanEstudio): {
 } {
   const filasObligatorias: string[] = [];
   for (let i = 0; i < mundo.cantidadObligatorias; i++) {
-    let origen = ORIGEN_VACIO;
-    if (i < mundo.obligatoriasAprobadas) {
-      origen = ORIGEN_EXAMEN;
-    } else if (
-      i <
-      mundo.obligatoriasAprobadas + mundo.obligatoriasRegularizadas
-    ) {
-      origen = ORIGEN_REGULARIDAD;
-    }
+    const origen = mundo.origenesObligatorias[i] ?? ORIGEN_VACIO;
     filasObligatorias.push(
       construirFilaHtml(`Materia Obligatoria ${i + 1}`, origen),
     );
@@ -75,16 +74,11 @@ function construirHtmlPlanYMaterias(mundo: MundoPlanEstudio): {
 
     const totalMateriasGrupo = Math.max(
       grupo.disponibles,
-      grupo.aprobadas + grupo.regularizadas,
+      grupo.origenesMaterias.length,
     );
     const filasGrupo: string[] = [];
     for (let i = 0; i < totalMateriasGrupo; i++) {
-      let origen = ORIGEN_VACIO;
-      if (i < grupo.aprobadas) {
-        origen = ORIGEN_EXAMEN;
-      } else if (i < grupo.aprobadas + grupo.regularizadas) {
-        origen = ORIGEN_REGULARIDAD;
-      }
+      const origen = grupo.origenesMaterias[i] ?? ORIGEN_VACIO;
       filasGrupo.push(
         construirFilaHtml(`${grupo.nombre} - Materia ${i + 1}`, origen),
       );
@@ -112,8 +106,7 @@ Given(
   function (this: MundoPlanEstudio) {
     this.sesionIniciada = true;
     this.cantidadObligatorias = 0;
-    this.obligatoriasAprobadas = 0;
-    this.obligatoriasRegularizadas = 0;
+    this.origenesObligatorias = [];
     this.gruposConfigurados.clear();
   },
 );
@@ -159,17 +152,13 @@ Given(
   "el alumno tiene {int} materias obligatorias con origen {string} y {int} materia obligatoria con origen {string}",
   function (
     this: MundoPlanEstudio,
-    cantidadAprobadas: number,
+    cantidadPrimera: number,
     origenPrimero: string,
-    cantidadRegularizadas: number,
+    cantidadSegunda: number,
     origenSegundo: string,
   ) {
-    if (origenPrimero === ORIGEN_EXAMEN) {
-      this.obligatoriasAprobadas = cantidadAprobadas;
-    }
-    if (origenSegundo === ORIGEN_REGULARIDAD) {
-      this.obligatoriasRegularizadas = cantidadRegularizadas;
-    }
+    agregarOrigenes(this.origenesObligatorias, cantidadPrimera, origenPrimero);
+    agregarOrigenes(this.origenesObligatorias, cantidadSegunda, origenSegundo);
   },
 );
 
@@ -182,11 +171,7 @@ Given(
     nombreGrupo: string,
   ) {
     const grupo = obtenerOCrearGrupo(this, nombreGrupo);
-    if (origen === ORIGEN_EXAMEN) {
-      grupo.aprobadas = cantidad;
-    } else if (origen === ORIGEN_REGULARIDAD) {
-      grupo.regularizadas = cantidad;
-    }
+    agregarOrigenes(grupo.origenesMaterias, cantidad, origen);
   },
 );
 
@@ -199,11 +184,7 @@ Given(
     nombreGrupo: string,
   ) {
     const grupo = obtenerOCrearGrupo(this, nombreGrupo);
-    if (origen === ORIGEN_EXAMEN) {
-      grupo.aprobadas = cantidad;
-    } else if (origen === ORIGEN_REGULARIDAD) {
-      grupo.regularizadas = cantidad;
-    }
+    agregarOrigenes(grupo.origenesMaterias, cantidad, origen);
   },
 );
 
@@ -218,12 +199,8 @@ Given(
     nombreGrupo: string,
   ) {
     const grupo = obtenerOCrearGrupo(this, nombreGrupo);
-    if (origenPrimero === ORIGEN_EXAMEN) {
-      grupo.aprobadas = cantidadPrimero;
-    }
-    if (origenSegundo === ORIGEN_REGULARIDAD) {
-      grupo.regularizadas = cantidadSegundo;
-    }
+    agregarOrigenes(grupo.origenesMaterias, cantidadPrimero, origenPrimero);
+    agregarOrigenes(grupo.origenesMaterias, cantidadSegundo, origenSegundo);
   },
 );
 

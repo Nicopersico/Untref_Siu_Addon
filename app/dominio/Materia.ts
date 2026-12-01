@@ -7,6 +7,7 @@ export class Materia {
   private static readonly ORIGEN_EXAMEN = "Examen";
   private static readonly ORIGEN_PROMOCION = "Promocion";
   private static readonly ORIGEN_PROMOCION_CON_TILDE = "Promoción";
+  private static readonly ORIGEN_EQUIVALENCIA = "Equivalencia";
   private static readonly ORIGEN_REGULARIDAD = "Regularidad";
 
   private readonly nombre: string;
@@ -73,14 +74,29 @@ export class Materia {
 
   public estaAprobada(): boolean {
     return (
-      this.origen === Materia.ORIGEN_EXAMEN ||
-      this.origen === Materia.ORIGEN_PROMOCION ||
-      this.origen === Materia.ORIGEN_PROMOCION_CON_TILDE
+      this.esOrigenExamen() ||
+      this.esOrigenPromocion() ||
+      this.esOrigenEquivalencia()
     );
   }
 
   public estaRegularizada(): boolean {
     return this.origen === Materia.ORIGEN_REGULARIDAD;
+  }
+
+  private esOrigenExamen(): boolean {
+    return this.origen === Materia.ORIGEN_EXAMEN;
+  }
+
+  private esOrigenPromocion(): boolean {
+    return (
+      this.origen === Materia.ORIGEN_PROMOCION ||
+      this.origen === Materia.ORIGEN_PROMOCION_CON_TILDE
+    );
+  }
+
+  private esOrigenEquivalencia(): boolean {
+    return this.origen === Materia.ORIGEN_EQUIVALENCIA;
   }
 
   public compararCon(otra: Materia): number {

@@ -5,6 +5,7 @@ import { Programa } from "../../app/programa";
 import { MundoPlanEstudio } from "../support/world";
 
 const ESTADO_APROBADA = "Aprobada";
+const ESTADO_PENDIENTE = "Pendiente";
 const ORIGEN_EXAMEN = "Examen";
 const ORIGEN_VACIO = "";
 const MENSAJE_SIN_CORRELATIVAS = "Sin correlativas";
@@ -16,6 +17,16 @@ interface FilaCorrelativaGherkin {
   estado: string;
 }
 
+function resolverOrigenDesdeEstado(estado: string): string {
+  if (estado === ESTADO_APROBADA) {
+    return ORIGEN_EXAMEN;
+  }
+  if (estado === ESTADO_PENDIENTE) {
+    return ORIGEN_VACIO;
+  }
+  return estado;
+}
+
 function configurarEscenarioCorrelativas(
   mundo: MundoPlanEstudio,
   nombreMateria: string,
@@ -25,7 +36,7 @@ function configurarEscenarioCorrelativas(
   const filasTablaPrincipal: string[] = [];
 
   for (const fila of filasCorrelativas) {
-    const origen = fila.estado === ESTADO_APROBADA ? ORIGEN_EXAMEN : ORIGEN_VACIO;
+    const origen = resolverOrigenDesdeEstado(fila.estado);
     filasTablaPrincipal.push(
       `<tr class="materia"><td>${fila.nombre} (${fila.codigo})</td><td>Materia</td><td>1</td><td>1er Cuatrimestre</td><td></td><td>${origen}</td><td>4.00</td><td></td><td class="centrado"></td></tr>`,
     );
