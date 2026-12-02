@@ -51,21 +51,18 @@ describe("Programa", () => {
       1,
       1,
       EstadoMateria.APROBADA,
-      "101",
     );
     const basesDeDatos = new Materia(
       "Bases de Datos (003)",
       2,
       1,
       EstadoMateria.PENDIENTE,
-      "103",
     );
     const ingenieriaSoftware = new Materia(
       "Ingeniería de Software (004)",
       3,
       1,
       EstadoMateria.PENDIENTE,
-      "104",
     );
 
     const plan = new PlanDeEstudio([
@@ -132,7 +129,6 @@ describe("Programa", () => {
         3,
         1,
         EstadoMateria.PENDIENTE,
-        "104",
       ),
     ]);
 
@@ -166,21 +162,18 @@ describe("Programa", () => {
       1,
       1,
       EstadoMateria.APROBADA,
-      "",
     );
     const basesDeDatos = new Materia(
       "Bases de Datos (003)",
       2,
       1,
       EstadoMateria.PENDIENTE,
-      "103",
     );
     const optativa = new Materia(
       "Optativa IA (901)",
       4,
       1,
       EstadoMateria.PENDIENTE,
-      "901",
     );
 
     const plan = new PlanDeEstudio(
@@ -191,10 +184,13 @@ describe("Programa", () => {
     const puertoStub: PuertoPlanDeEstudio = {
       obtenerPlanDesdeHtml: async () => plan,
       obtenerCorrelativasDeMateria: async (materia: Materia) => {
-        if (materia.obtenerIdElemento() === "103") {
+        if (materia.obtenerNombre() === "Bases de Datos (003)") {
           return [new Materia("Álgebra I (001)", 1, 1)];
         }
-        return [new Materia("Bases de Datos (003)", 1, 1)];
+        if (materia.obtenerNombre() === "Optativa IA (901)") {
+          return [new Materia("Bases de Datos (003)", 1, 1)];
+        }
+        return [];
       },
     };
 
@@ -210,8 +206,9 @@ describe("Programa", () => {
     );
 
     expect(progresos).toEqual([
-      [1, 2],
-      [2, 2],
+      [1, 3],
+      [2, 3],
+      [3, 3],
     ]);
 
     const bdConCorrelativas = planConCorrelativas.buscarMateriaPorNombre(

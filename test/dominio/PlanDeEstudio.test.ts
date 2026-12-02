@@ -273,21 +273,18 @@ describe("PlanDeEstudio", () => {
       1,
       1,
       EstadoMateria.APROBADA,
-      "101",
     );
     const basesDeDatos = new Materia(
       "Bases de Datos (003)",
       2,
       1,
       EstadoMateria.PENDIENTE,
-      "103",
     );
     const ingenieriaSoftware = new Materia(
       "Ingeniería de Software (004)",
       3,
       1,
       EstadoMateria.PENDIENTE,
-      "104",
     );
 
     const plan = new PlanDeEstudio([
@@ -312,27 +309,24 @@ describe("PlanDeEstudio", () => {
     expect(correlativasSincronizadas[1].estaAprobada()).toBe(false);
   });
 
-  test("deberia listar materias consultables y agregar correlativas sincronizadas a materias principales y agrupamientos", () => {
+  test("deberia listar todas las materias y agregar correlativas sincronizadas a materias principales y agrupamientos", () => {
     const algebra = new Materia(
       "Álgebra I (001)",
       1,
       1,
       EstadoMateria.APROBADA,
-      "",
     );
     const basesDeDatos = new Materia(
       "Bases de Datos (003)",
       2,
       1,
       EstadoMateria.PENDIENTE,
-      "103",
     );
     const optativa = new Materia(
       "Optativa IA (901)",
       4,
       1,
       EstadoMateria.PENDIENTE,
-      "901",
     );
 
     const plan = new PlanDeEstudio(
@@ -341,10 +335,12 @@ describe("PlanDeEstudio", () => {
     );
 
     expect(
-      plan
-        .obtenerMateriasConCorrelativasConsultables()
-        .map((m) => m.obtenerNombre()),
-    ).toEqual(["Bases de Datos (003)", "Optativa IA (901)"]);
+      plan.obtenerTodasLasMaterias().map((m) => m.obtenerNombre()),
+    ).toEqual([
+      "Álgebra I (001)",
+      "Bases de Datos (003)",
+      "Optativa IA (901)",
+    ]);
 
     const mapaCorrelativas = new Map<string, ReadonlyArray<Materia>>([
       ["Bases de Datos (003)", [new Materia("Álgebra I (001)", 1, 1)]],

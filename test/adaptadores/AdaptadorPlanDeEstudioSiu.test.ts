@@ -120,17 +120,17 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
       `,
     });
 
+    const idsConsultados: string[] = [];
     const adaptador = new AdaptadorPlanDeEstudioSiu({
       obtenerHtmlOptativasPorElemento: async () => "",
-      obtenerHtmlCorrelativasPorElemento: async (idElemento: string) =>
-        idElemento === "1570" ? respuestaCorrelativasJson : "",
+      obtenerHtmlCorrelativasPorElemento: async (idElemento: string) => {
+        idsConsultados.push(idElemento);
+        return idElemento === "1570" ? respuestaCorrelativasJson : "";
+      },
     });
 
     const plan = await adaptador.obtenerPlanDesdeHtml(htmlTabla);
     const materias = plan.obtenerMaterias();
-
-    expect(materias[0].obtenerIdElemento()).toBe("1570");
-    expect(materias[1].obtenerIdElemento()).toBe("");
 
     const correlativasBaseDatos = await adaptador.obtenerCorrelativasDeMateria(
       materias[0],
@@ -144,6 +144,7 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
       materias[1],
     );
     expect(correlativasAlgebra).toEqual([]);
+    expect(idsConsultados).toEqual(["1570"]);
   });
 
   test("deberia extraer correlativas desde cualquier fila de tabla devuelta por el servidor aunque no tenga la clase td-mat-req", async () => {
@@ -169,7 +170,6 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
 
     const plan = await adaptador.obtenerPlanDesdeHtml(htmlTabla);
     const materia = plan.obtenerMaterias()[0];
-    expect(materia.obtenerIdElemento()).toBe("1558");
 
     const correlativas = await adaptador.obtenerCorrelativasDeMateria(materia);
     expect(correlativas.map((c) => c.obtenerNombre())).toEqual([

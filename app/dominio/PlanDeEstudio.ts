@@ -168,10 +168,8 @@ export class PlanDeEstudio {
     });
   }
 
-  public obtenerMateriasConCorrelativasConsultables(): ReadonlyArray<Materia> {
-    return this.obtenerTodasLasMateriasDelPlan().filter((materia) =>
-      materia.tieneCorrelativasConsultables(),
-    );
+  public obtenerTodasLasMaterias(): ReadonlyArray<Materia> {
+    return this.obtenerTodasLasMateriasDelPlan();
   }
 
   public agregarCorrelativas(

@@ -9,35 +9,25 @@ export class Materia {
   private static readonly IDIOMA_COMPARACION = "es";
   private static readonly SENSIBILIDAD_BASE = "base";
   private static readonly IGUALDAD_NUMERICA = 0;
-  private static readonly ID_ELEMENTO_POR_DEFECTO = "";
 
   private readonly nombre: string;
   private readonly anio: number;
   private readonly cuatrimestre: number;
   private readonly estado: EstadoMateria;
-  private readonly idElemento: string;
   private readonly correlativas: ReadonlyArray<Materia>;
-  private readonly correlativasResueltas: boolean;
 
   constructor(
     nombre: string,
     anio: number,
     cuatrimestre: number,
     estado: EstadoMateria = EstadoMateria.PENDIENTE,
-    idElemento: string = Materia.ID_ELEMENTO_POR_DEFECTO,
     correlativas: ReadonlyArray<Materia> = [],
-    correlativasResueltas?: boolean,
   ) {
     this.nombre = nombre;
     this.anio = anio;
     this.cuatrimestre = cuatrimestre;
     this.estado = estado;
-    this.idElemento = idElemento.trim();
     this.correlativas = [...correlativas];
-    this.correlativasResueltas =
-      correlativasResueltas ??
-      (this.idElemento.length === Materia.IGUALDAD_NUMERICA ||
-        this.correlativas.length > Materia.IGUALDAD_NUMERICA);
   }
 
   public obtenerNombre(): string {
@@ -56,10 +46,6 @@ export class Materia {
     return this.estado;
   }
 
-  public obtenerIdElemento(): string {
-    return this.idElemento;
-  }
-
   public obtenerCorrelativas(): ReadonlyArray<Materia> {
     return [...this.correlativas];
   }
@@ -68,19 +54,13 @@ export class Materia {
     return this.correlativas.length > Materia.IGUALDAD_NUMERICA;
   }
 
-  public tieneCorrelativasConsultables(): boolean {
-    return this.idElemento.length > Materia.IGUALDAD_NUMERICA;
-  }
-
   public conCorrelativas(correlativas: ReadonlyArray<Materia>): Materia {
     return new Materia(
       this.nombre,
       this.anio,
       this.cuatrimestre,
       this.estado,
-      this.idElemento,
       correlativas,
-      true,
     );
   }
 
@@ -90,9 +70,7 @@ export class Materia {
       this.anio,
       this.cuatrimestre,
       estado,
-      this.idElemento,
       this.correlativas,
-      this.correlativasResueltas,
     );
   }
 
@@ -110,10 +88,6 @@ export class Materia {
 
   public estaDisponibleParaCursar(): boolean {
     if (this.estado !== EstadoMateria.PENDIENTE) {
-      return false;
-    }
-
-    if (!this.correlativasResueltas) {
       return false;
     }
 

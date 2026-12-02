@@ -50,12 +50,14 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
   private static readonly BASE_DECIMAL = 10;
 
   private readonly puertoOptativas: PuertoOptativasSiu;
+  private readonly idsElementosPorMateria: Map<string, string> = new Map();
 
   constructor(puertoOptativas: PuertoOptativasSiu) {
     this.puertoOptativas = puertoOptativas;
   }
 
   public async obtenerPlanDesdeHtml(htmlPagina: string): Promise<PlanDeEstudio> {
+    this.idsElementosPorMateria.clear();
     const contenidoHtml = this.extraerContenidoDeOnArrival(htmlPagina);
     const htmlSinTablasDeAcordeones =
       this.eliminarTablasDeAcordeones(contenidoHtml);
@@ -74,7 +76,9 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       return materia.obtenerCorrelativas();
     }
 
-    const idElemento = materia.obtenerIdElemento();
+    const idElemento =
+      this.idsElementosPorMateria.get(materia.obtenerNombre()) ??
+      AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
     if (
       idElemento.length === 0 ||
       !this.puertoOptativas.obtenerHtmlCorrelativasPorElemento
@@ -244,8 +248,11 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_QUINTO_GRUPO] ??
       AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
     const idElemento = this.extraerIdElementoCorrelativas(restoFilaHtml);
+    if (idElemento.length > 0) {
+      this.idsElementosPorMateria.set(nombre, idElemento);
+    }
 
-    return new Materia(nombre, anio, cuatrimestre, estado, idElemento);
+    return new Materia(nombre, anio, cuatrimestre, estado);
   }
 
   private traducirOrigenAEstado(origen: string): EstadoMateria {

@@ -19,11 +19,19 @@ describe("Materia", () => {
   });
 
   test("deberia comparar dos materias del mismo anio ordenando por cuatrimestre ascendente", () => {
-    const materiaCuatrimestre2 = new Materia("Algoritmos y Programación II (1704)", 1, 2);
+    const materiaCuatrimestre2 = new Materia(
+      "Algoritmos y Programación II (1704)",
+      1,
+      2,
+    );
     const materiaCuatrimestre1 = new Materia("Matemática Discreta (1703)", 1, 1);
 
-    expect(materiaCuatrimestre1.compararCon(materiaCuatrimestre2)).toBeLessThan(0);
-    expect(materiaCuatrimestre2.compararCon(materiaCuatrimestre1)).toBeGreaterThan(0);
+    expect(materiaCuatrimestre1.compararCon(materiaCuatrimestre2)).toBeLessThan(
+      0,
+    );
+    expect(
+      materiaCuatrimestre2.compararCon(materiaCuatrimestre1),
+    ).toBeGreaterThan(0);
   });
 
   test.each([
@@ -62,25 +70,8 @@ describe("Materia", () => {
   test.each([
     ["sin correlativas", new Materia("Álgebra I (1702)", 1, 1), true],
     [
-      "con correlativas consultadas vacias",
-      new Materia(
-        "Bases de Datos (1717)",
-        2,
-        2,
-        EstadoMateria.PENDIENTE,
-        "1560",
-      ).conCorrelativas([]),
-      true,
-    ],
-    [
       "con todas sus correlativas aprobadas o regularizadas",
-      new Materia(
-        "Ingeniería de Software (1720)",
-        3,
-        1,
-        EstadoMateria.PENDIENTE,
-        "1570",
-      ).conCorrelativas([
+      new Materia("Ingeniería de Software (1720)", 3, 1).conCorrelativas([
         new Materia("Algoritmos I (1701)", 1, 1, EstadoMateria.APROBADA),
         new Materia("Bases de Datos (1717)", 2, 2, EstadoMateria.REGULARIZADA),
       ]),
@@ -88,27 +79,10 @@ describe("Materia", () => {
     ],
     [
       "con al menos una correlativa pendiente",
-      new Materia(
-        "Ingeniería de Software (1720)",
-        3,
-        1,
-        EstadoMateria.PENDIENTE,
-        "1570",
-      ).conCorrelativas([
+      new Materia("Ingeniería de Software (1720)", 3, 1).conCorrelativas([
         new Materia("Algoritmos I (1701)", 1, 1, EstadoMateria.APROBADA),
         new Materia("Bases de Datos (1717)", 2, 2, EstadoMateria.PENDIENTE),
       ]),
-      false,
-    ],
-    [
-      "con correlativas aun no consultadas",
-      new Materia(
-        "Bases de Datos (1717)",
-        2,
-        2,
-        EstadoMateria.PENDIENTE,
-        "1560",
-      ),
       false,
     ],
     [
@@ -133,7 +107,7 @@ describe("Materia", () => {
     },
   );
 
-  test("deberia almacenar su identificador de elemento y sus materias correlativas", () => {
+  test("deberia almacenar sus materias correlativas", () => {
     const correlativa1 = new Materia(
       "Algoritmos y Programación I (001)",
       1,
@@ -151,11 +125,9 @@ describe("Materia", () => {
       3,
       1,
       EstadoMateria.PENDIENTE,
-      "1570",
       [correlativa1, correlativa2],
     );
 
-    expect(materia.obtenerIdElemento()).toBe("1570");
     expect(materia.tieneCorrelativas()).toBe(true);
     expect(
       materia.obtenerCorrelativas().map((c) => c.obtenerNombre()),
@@ -170,7 +142,6 @@ describe("Materia", () => {
   test("deberia indicar que no tiene correlativas cuando la lista esta vacia", () => {
     const materia = new Materia("Álgebra (1702)", 1, 1);
 
-    expect(materia.obtenerIdElemento()).toBe("");
     expect(materia.tieneCorrelativas()).toBe(false);
     expect(materia.obtenerCorrelativas()).toEqual([]);
   });

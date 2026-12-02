@@ -29,13 +29,12 @@ export class Programa {
     plan: PlanDeEstudio,
     alAvanzar?: (completadas: number, total: number) => void,
   ): Promise<PlanDeEstudio> {
-    const materiasConsultables =
-      plan.obtenerMateriasConCorrelativasConsultables();
-    const total = materiasConsultables.length;
+    const materias = plan.obtenerTodasLasMaterias();
+    const total = materias.length;
     const correlativasPorMateria = new Map<string, ReadonlyArray<Materia>>();
 
     for (let indice = 0; indice < total; indice++) {
-      const materia = materiasConsultables[indice];
+      const materia = materias[indice];
       const correlativas = await this.consultarCorrelativasDeMateria(
         plan,
         materia.obtenerNombre(),

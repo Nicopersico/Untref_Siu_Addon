@@ -10,7 +10,6 @@ interface CorrelativaSerializada {
   nombre: string;
   anio: number;
   cuatrimestre: number;
-  idElemento: string;
 }
 
 export class RepositorioCorrelativasLocalStorage
@@ -19,7 +18,6 @@ export class RepositorioCorrelativasLocalStorage
   private static readonly CLAVE_STORAGE = "untref_addon_correlativas_repo_v1";
   private static readonly ANIO_POR_DEFECTO = 1;
   private static readonly CUATRIMESTRE_POR_DEFECTO = 1;
-  private static readonly ID_ELEMENTO_POR_DEFECTO = "";
 
   private readonly almacenamiento: AlmacenamientoClaveValor | null;
   private readonly cacheEnMemoria: Map<string, ReadonlyArray<Materia>> =
@@ -116,7 +114,6 @@ export class RepositorioCorrelativasLocalStorage
       nombre: materia.obtenerNombre(),
       anio: materia.obtenerAnio(),
       cuatrimestre: materia.obtenerCuatrimestre(),
-      idElemento: materia.obtenerIdElemento(),
     };
   }
 
@@ -127,8 +124,6 @@ export class RepositorioCorrelativasLocalStorage
       item.cuatrimestre ??
         RepositorioCorrelativasLocalStorage.CUATRIMESTRE_POR_DEFECTO,
       EstadoMateria.PENDIENTE,
-      item.idElemento ??
-        RepositorioCorrelativasLocalStorage.ID_ELEMENTO_POR_DEFECTO,
     );
   }
 
