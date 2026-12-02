@@ -1,3 +1,4 @@
+import { AdaptadorHttpSiu } from "../adaptadores/AdaptadorHttpSiu";
 import { AdaptadorPlanDeEstudioSiu } from "../adaptadores/AdaptadorPlanDeEstudioSiu";
 import { RepositorioCorrelativasLocalStorage } from "../adaptadores/RepositorioCorrelativasLocalStorage";
 import { Materia } from "../dominio/Materia";
@@ -38,11 +39,6 @@ export class ControladorExtensionChrome {
     "Ver diagrama de materias";
   private static readonly TEXTO_BOTON_VOLVER_TABLA =
     "Volver al listado de materias";
-  private static readonly PATRON_URL_OPTATIVAS =
-    /"url_optativas"\s*:\s*"([^"]+)"/;
-  private static readonly PATRON_URL_CORRELATIVAS =
-    /"url_correlativas"\s*:\s*"([^"]+)"/;
-  private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 100;
   private static readonly PORCENTAJE_INICIAL = 0;
   private static readonly PORCENTAJE_COMPLETO = 100;
   private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
@@ -50,19 +46,12 @@ export class ControladorExtensionChrome {
   private static readonly ATRIBUTO_CARGADO = "data-cargado";
   private static readonly VALOR_NO_CARGADO = "false";
   private static readonly VALOR_CARGADO = "true";
-  private static readonly RUTA_OPTATIVAS_POR_DEFECTO =
-    "/grado/plan_estudio/optativas";
-  private static readonly RUTA_CORRELATIVAS_POR_DEFECTO =
-    "/grado/plan_estudio/correlativas";
   private static readonly CLASE_BOTON_INFO_CORRELATIVAS =
     "untref-addon-btn-correlativas";
   private static readonly CLASE_POPOVER_CORRELATIVAS =
     "untref-addon-popover-correlativas";
   private static readonly ATRIBUTO_NOMBRE_MATERIA = "data-nombre-materia";
   private static readonly TEXTO_SIN_CORRELATIVAS = "Sin correlativas";
-  private static readonly TEXTO_CARGANDO_CORRELATIVAS = "Cargando...";
-  private static readonly PATRON_BARRAS_ESCAPADAS = /\\\//g;
-  private static readonly BARRA_SIMPLE = "/";
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
   private static readonly ESPACIO_SIMPLE = " ";
   private static readonly INDICE_CELDA_NOMBRE = 0;
@@ -84,15 +73,15 @@ export class ControladorExtensionChrome {
   private datosDiagramaPrecargados = false;
   private programaActual: Programa | null = null;
   private planActual: PlanDeEstudio | null = null;
-  private marcaUltimaPeticionRed = 0;
-  private colaPeticionesRed: Promise<void> = Promise.resolve();
-  private readonly cacheOptativas: Map<string, string> = new Map();
+  private readonly adaptadorHttpSiu: AdaptadorHttpSiu;
   private readonly repositorioCorrelativas: RepositorioCorrelativas;
 
   constructor(
     repositorioCorrelativas: RepositorioCorrelativas = new RepositorioCorrelativasLocalStorage(),
+    adaptadorHttpSiu: AdaptadorHttpSiu = new AdaptadorHttpSiu(),
   ) {
     this.repositorioCorrelativas = repositorioCorrelativas;
+    this.adaptadorHttpSiu = adaptadorHttpSiu;
   }
 
   public iniciar(): void {
@@ -183,24 +172,6 @@ export class ControladorExtensionChrome {
     this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
   }
 
-  private hayAcordeonesSinCargarEnDom(contenedor: HTMLElement): boolean {
-    const acordeones = Array.from(
-      contenedor.querySelectorAll<HTMLElement>(
-        ControladorExtensionChrome.SELECTOR_ACORDEON,
-      ),
-    );
-
-    return acordeones.some((acordeon) => {
-      const idElemento = acordeon.getAttribute("data-elemento") ?? "";
-      const tieneTabla =
-        acordeon.querySelector(
-          `.js-optativas ${ControladorExtensionChrome.SELECTOR_FILA_MATERIA}`,
-        ) !== null;
-
-      return !tieneTabla && !this.cacheOptativas.has(idElemento);
-    });
-  }
-
   private mostrarPantallaDeCarga(porcentaje: number): void {
     const porcentajeEntero = Math.min(
       ControladorExtensionChrome.PORCENTAJE_COMPLETO,
@@ -243,31 +214,6 @@ export class ControladorExtensionChrome {
     if (pantalla) {
       pantalla.style.display = "none";
     }
-  }
-
-  private async ejecutarPeticionPausada<T>(
-    tarea: () => Promise<T>,
-  ): Promise<T> {
-    const ejecucionActual = this.colaPeticionesRed.then(async () => {
-      const ahora = Date.now();
-      const transcurrido = ahora - this.marcaUltimaPeticionRed;
-      const esperaNecesaria = Math.max(
-        0,
-        ControladorExtensionChrome.DEMORA_MINIMA_ENTRE_PETICIONES_MS -
-        transcurrido,
-      );
-
-      if (this.marcaUltimaPeticionRed > 0 && esperaNecesaria > 0) {
-        await new Promise((resolver) => setTimeout(resolver, esperaNecesaria));
-      }
-
-      this.marcaUltimaPeticionRed = Date.now();
-    });
-
-    this.colaPeticionesRed = ejecucionActual.catch(() => undefined);
-    await ejecucionActual;
-
-    return tarea();
   }
 
   private async ejecutarProgramaSobreDom(
@@ -319,60 +265,9 @@ export class ControladorExtensionChrome {
     const elementoPadre =
       enlaceCorrelativas?.getAttribute("data-elemento-padre") ??
       idElementoPadre;
-    return this.consultarCorrelativasPorRed(idElemento, elementoPadre);
-  }
-
-  private async consultarCorrelativasPorRed(
-    idElemento: string,
-    idElementoPadre: string = "",
-  ): Promise<string> {
-    if (window.location.protocol === "file:") {
-      return "";
-    }
-
-    const urlCorrelativas =
-      this.extraerUrlCorrelativasDeScripts() ||
-      `${window.location.origin}${ControladorExtensionChrome.RUTA_CORRELATIVAS_POR_DEFECTO}`;
-
-    return this.ejecutarPeticionPausada(async () => {
-      try {
-        const cuerpo = new URLSearchParams({
-          elemento: idElemento,
-          elemento_padre: idElementoPadre,
-        });
-        const respuesta = await fetch(urlCorrelativas, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-            "X-Requested-With": "XMLHttpRequest",
-            Accept: "application/json, text/javascript, */*; q=0.01",
-          },
-          body: cuerpo.toString(),
-          credentials: "same-origin",
-        });
-        if (!respuesta.ok) {
-          return "";
-        }
-        return await respuesta.text();
-      } catch {
-        return "";
-      }
-    });
-  }
-
-  private extraerUrlCorrelativasDeScripts(): string {
-    const htmlCompleto = document.documentElement.innerHTML;
-    const coincidencia =
-      ControladorExtensionChrome.PATRON_URL_CORRELATIVAS.exec(htmlCompleto);
-    if (!coincidencia) {
-      return "";
-    }
-
-    return coincidencia[
-      ControladorExtensionChrome.INDICE_PRIMER_GRUPO
-    ].replace(
-      ControladorExtensionChrome.PATRON_BARRAS_ESCAPADAS,
-      ControladorExtensionChrome.BARRA_SIMPLE,
+    return this.adaptadorHttpSiu.obtenerHtmlCorrelativasPorElemento(
+      idElemento,
+      elementoPadre,
     );
   }
 
@@ -396,7 +291,7 @@ export class ControladorExtensionChrome {
       return contenedorOptativas.innerHTML;
     }
 
-    const enCache = this.cacheOptativas.get(idElemento);
+    const enCache = this.adaptadorHttpSiu.obtenerOptativasEnCache(idElemento);
     if (enCache !== undefined) {
       return enCache;
     }
@@ -405,22 +300,17 @@ export class ControladorExtensionChrome {
       return "";
     }
 
-    const htmlRemoto = await this.consultarOptativasPorRed(idElemento);
-    if (htmlRemoto.trim().length > 0) {
-      const htmlTablaExtraida = this.extraerHtmlDeRespuestaSiu(htmlRemoto);
-      if (
-        acordeon &&
-        contenedorOptativas &&
-        htmlTablaExtraida.trim().length > 0
-      ) {
+    const htmlTablaRemota =
+      await this.adaptadorHttpSiu.obtenerHtmlOptativasPorElemento(idElemento);
+    if (htmlTablaRemota.trim().length > 0) {
+      if (acordeon && contenedorOptativas) {
         this.inyectarOptativasEnAcordeon(
           acordeon,
           contenedorOptativas,
-          htmlTablaExtraida,
+          htmlTablaRemota,
         );
       }
-      this.cacheOptativas.set(idElemento, htmlRemoto);
-      return htmlRemoto;
+      return htmlTablaRemota;
     }
 
     if (acordeon && contenedorOptativas) {
@@ -429,30 +319,16 @@ export class ControladorExtensionChrome {
         contenedorOptativas,
       );
       if (htmlDesplegado.trim().length > 0) {
-        this.cacheOptativas.set(idElemento, htmlDesplegado);
+        this.adaptadorHttpSiu.registrarOptativasEnCache(
+          idElemento,
+          htmlDesplegado,
+        );
         return htmlDesplegado;
       }
     }
 
-    this.cacheOptativas.set(idElemento, "");
+    this.adaptadorHttpSiu.registrarOptativasEnCache(idElemento, "");
     return "";
-  }
-
-  private extraerHtmlDeRespuestaSiu(respuestaCruda: string): string {
-    const texto = respuestaCruda.trim();
-    if (texto.startsWith("{") && texto.endsWith("}")) {
-      try {
-        const paquete = JSON.parse(texto) as {
-          cont?: string;
-          content?: string;
-        };
-        return paquete.cont ?? paquete.content ?? "";
-      } catch {
-        return respuestaCruda;
-      }
-    }
-
-    return respuestaCruda;
   }
 
   private inyectarOptativasEnAcordeon(
@@ -516,54 +392,6 @@ export class ControladorExtensionChrome {
     }
 
     return contenedorOptativas.innerHTML;
-  }
-
-  private async consultarOptativasPorRed(idElemento: string): Promise<string> {
-    if (window.location.protocol === "file:") {
-      return "";
-    }
-
-    const urlOptativas =
-      this.extraerUrlOptativasDeScripts() ||
-      `${window.location.origin}${ControladorExtensionChrome.RUTA_OPTATIVAS_POR_DEFECTO}`;
-
-    return this.ejecutarPeticionPausada(async () => {
-      try {
-        const cuerpo = new URLSearchParams({ elemento: idElemento });
-        const respuesta = await fetch(urlOptativas, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-            "X-Requested-With": "XMLHttpRequest",
-            Accept: "application/json, text/javascript, */*; q=0.01",
-          },
-          body: cuerpo.toString(),
-          credentials: "same-origin",
-        });
-        if (!respuesta.ok) {
-          return "";
-        }
-        return await respuesta.text();
-      } catch {
-        return "";
-      }
-    });
-  }
-
-  private extraerUrlOptativasDeScripts(): string {
-    const htmlCompleto = document.documentElement.innerHTML;
-    const coincidencia =
-      ControladorExtensionChrome.PATRON_URL_OPTATIVAS.exec(htmlCompleto);
-    if (!coincidencia) {
-      return "";
-    }
-
-    return coincidencia[
-      ControladorExtensionChrome.INDICE_PRIMER_GRUPO
-    ].replace(
-      ControladorExtensionChrome.PATRON_BARRAS_ESCAPADAS,
-      ControladorExtensionChrome.BARRA_SIMPLE,
-    );
   }
 
   private renderizarPanelMetricasYDiagrama(
