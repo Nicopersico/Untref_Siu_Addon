@@ -42,21 +42,87 @@ describe("Materia", () => {
   );
 
   test.each([
-    ["Examen", true, false],
-    ["Promocion", true, false],
-    ["Promoción", true, false],
-    ["Equivalencia", true, false],
-    ["Regularidad", false, true],
-    ["EnCurso", false, false],
-    ["", false, false],
+    ["Examen", true, false, false],
+    ["Promocion", true, false, false],
+    ["Promoción", true, false, false],
+    ["Equivalencia", true, false, false],
+    ["Regularidad", false, true, false],
+    ["EnCurso", false, false, true],
+    ["", false, false, false],
   ])(
-    "deberia identificar si la materia con origen '%s' esta aprobada (%s) o regularizada (%s)",
-    (origen, aprobadaEsperada, regularizadaEsperada) => {
+    "deberia identificar si la materia con origen '%s' esta aprobada (%s), regularizada (%s) o en curso (%s)",
+    (origen, aprobadaEsperada, regularizadaEsperada, enCursoEsperada) => {
       const materia = new Materia("Base de Datos (1717)", 3, 1, origen);
 
       expect(materia.obtenerOrigen()).toBe(origen);
       expect(materia.estaAprobada()).toBe(aprobadaEsperada);
       expect(materia.estaRegularizada()).toBe(regularizadaEsperada);
+      expect(materia.estaEnCurso()).toBe(enCursoEsperada);
+    },
+  );
+
+  test.each([
+    [
+      "sin correlativas",
+      new Materia("Álgebra I (1702)", 1, 1),
+      [],
+      true,
+      true,
+    ],
+    [
+      "con todas sus correlativas aprobadas o regularizadas",
+      new Materia("Ingeniería de Software (1720)", 3, 1, "", "1570"),
+      [
+        new Materia("Algoritmos I (1701)", 1, 1, "Examen"),
+        new Materia("Bases de Datos (1717)", 2, 2, "Regularidad"),
+      ],
+      true,
+      true,
+    ],
+    [
+      "con al menos una correlativa pendiente",
+      new Materia("Ingeniería de Software (1720)", 3, 1, "", "1570"),
+      [
+        new Materia("Algoritmos I (1701)", 1, 1, "Examen"),
+        new Materia("Bases de Datos (1717)", 2, 2, ""),
+      ],
+      true,
+      false,
+    ],
+    [
+      "con correlativas aun no consultadas",
+      new Materia("Bases de Datos (1717)", 2, 2, "", "1560"),
+      [],
+      false,
+      false,
+    ],
+    [
+      "ya aprobada",
+      new Materia("Álgebra I (1702)", 1, 1, "Examen"),
+      [],
+      true,
+      false,
+    ],
+    [
+      "ya regularizada",
+      new Materia("Álgebra I (1702)", 1, 1, "Regularidad"),
+      [],
+      true,
+      false,
+    ],
+    [
+      "actualmente en curso",
+      new Materia("Álgebra I (1702)", 1, 1, "EnCurso"),
+      [],
+      true,
+      false,
+    ],
+  ])(
+    "deberia determinar si una materia %s esta disponible para cursar",
+    (_descripcion, materia, correlativas, consultadas, esperada) => {
+      expect(materia.estaDisponibleParaCursar(correlativas, consultadas)).toBe(
+        esperada,
+      );
     },
   );
 

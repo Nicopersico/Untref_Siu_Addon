@@ -9,6 +9,7 @@ export class Materia {
   private static readonly ORIGEN_PROMOCION_CON_TILDE = "Promoción";
   private static readonly ORIGEN_EQUIVALENCIA = "Equivalencia";
   private static readonly ORIGEN_REGULARIDAD = "Regularidad";
+  private static readonly ORIGEN_EN_CURSO = "EnCurso";
 
   private readonly nombre: string;
   private readonly anio: number;
@@ -82,6 +83,38 @@ export class Materia {
 
   public estaRegularizada(): boolean {
     return this.origen === Materia.ORIGEN_REGULARIDAD;
+  }
+
+  public estaEnCurso(): boolean {
+    return this.origen === Materia.ORIGEN_EN_CURSO;
+  }
+
+  public estaDisponibleParaCursar(
+    correlativasEvaluadas: ReadonlyArray<Materia> = this.correlativas,
+    correlativasConsultadas: boolean = true,
+  ): boolean {
+    if (this.estaAprobada() || this.estaRegularizada() || this.estaEnCurso()) {
+      return false;
+    }
+
+    if (this.idElemento.length === Materia.IGUALDAD_NUMERICA) {
+      return this.correlativasCumplidas(correlativasEvaluadas);
+    }
+
+    if (correlativasEvaluadas.length === Materia.IGUALDAD_NUMERICA) {
+      return correlativasConsultadas;
+    }
+
+    return this.correlativasCumplidas(correlativasEvaluadas);
+  }
+
+  private correlativasCumplidas(
+    correlativas: ReadonlyArray<Materia>,
+  ): boolean {
+    return correlativas.every(
+      (correlativa) =>
+        correlativa.estaAprobada() || correlativa.estaRegularizada(),
+    );
   }
 
   private esOrigenExamen(): boolean {
