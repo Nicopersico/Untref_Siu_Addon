@@ -1,7 +1,9 @@
 import { AdaptadorPlanDeEstudioSiu } from "../adaptadores/AdaptadorPlanDeEstudioSiu";
+import { RepositorioCorrelativasLocalStorage } from "../adaptadores/RepositorioCorrelativasLocalStorage";
 import { Materia } from "../dominio/Materia";
 import { PlanDeEstudio } from "../dominio/PlanDeEstudio";
 import { Programa } from "../programa";
+import { RepositorioCorrelativas } from "../puertos/RepositorioCorrelativas";
 
 interface ParFilaMateria {
   nombre: string;
@@ -41,8 +43,6 @@ export class ControladorExtensionChrome {
   private static readonly PATRON_URL_CORRELATIVAS =
     /"url_correlativas"\s*:\s*"([^"]+)"/;
   private static readonly DEMORA_MINIMA_ENTRE_PETICIONES_MS = 100;
-  private static readonly CLAVE_STORAGE_CORRELATIVAS =
-    "untref_addon_correlativas_v1";
   private static readonly PORCENTAJE_INICIAL = 0;
   private static readonly PORCENTAJE_COMPLETO = 100;
   private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
@@ -88,51 +88,17 @@ export class ControladorExtensionChrome {
   private marcaUltimaPeticionRed = 0;
   private colaPeticionesRed: Promise<void> = Promise.resolve();
   private readonly cacheOptativas: Map<string, string> = new Map();
-  private readonly cacheCorrelativasRaw: Map<string, string> = new Map();
-  private readonly cacheCorrelativasPorMateria: Map<
-    string,
-    ReadonlyArray<Materia>
-  > = new Map();
+  private readonly repositorioCorrelativas: RepositorioCorrelativas;
+
+  constructor(
+    repositorioCorrelativas: RepositorioCorrelativas = new RepositorioCorrelativasLocalStorage(),
+  ) {
+    this.repositorioCorrelativas = repositorioCorrelativas;
+  }
 
   public iniciar(): void {
-    this.cargarCorrelativasDesdeAlmacenamientoLocal();
     void this.procesarPaginaActual();
     this.observarCambiosDelDom();
-  }
-
-  private cargarCorrelativasDesdeAlmacenamientoLocal(): void {
-    try {
-      const guardado = window.localStorage.getItem(
-        ControladorExtensionChrome.CLAVE_STORAGE_CORRELATIVAS,
-      );
-      if (!guardado) {
-        return;
-      }
-
-      const entradas = JSON.parse(guardado) as Record<string, string>;
-      for (const [idElemento, html] of Object.entries(entradas)) {
-        if (typeof html === "string" && html.trim().length > 0) {
-          this.cacheCorrelativasRaw.set(idElemento, html);
-        }
-      }
-    } catch {
-      // Ignorar si localStorage no esta disponible
-    }
-  }
-
-  private guardarCorrelativasEnAlmacenamientoLocal(): void {
-    try {
-      const objeto: Record<string, string> = {};
-      for (const [idElemento, html] of this.cacheCorrelativasRaw.entries()) {
-        objeto[idElemento] = html;
-      }
-      window.localStorage.setItem(
-        ControladorExtensionChrome.CLAVE_STORAGE_CORRELATIVAS,
-        JSON.stringify(objeto),
-      );
-    } catch {
-      // Ignorar si localStorage no esta disponible
-    }
   }
 
   private observarCambiosDelDom(): void {
@@ -321,7 +287,7 @@ export class ControladorExtensionChrome {
         idElementoPadre?: string,
       ) => this.obtenerHtmlCorrelativas(contenedor, idElemento, idElementoPadre),
     });
-    const programa = new Programa(adaptador);
+    const programa = new Programa(adaptador, this.repositorioCorrelativas);
     const plan = await programa.consultarPlanDeEstudio(contenedor.innerHTML);
     this.programaActual = programa;
     this.planActual = plan;
@@ -351,23 +317,10 @@ export class ControladorExtensionChrome {
       return filaCorrelatividades.innerHTML;
     }
 
-    const enCache = this.cacheCorrelativasRaw.get(idElemento);
-    if (enCache !== undefined) {
-      return enCache;
-    }
-
     const elementoPadre =
       enlaceCorrelativas?.getAttribute("data-elemento-padre") ??
       idElementoPadre;
-    const htmlRemoto = await this.consultarCorrelativasPorRed(
-      idElemento,
-      elementoPadre,
-    );
-    if (htmlRemoto.trim().length > 0) {
-      this.cacheCorrelativasRaw.set(idElemento, htmlRemoto);
-      this.guardarCorrelativasEnAlmacenamientoLocal();
-    }
-    return htmlRemoto;
+    return this.consultarCorrelativasPorRed(idElemento, elementoPadre);
   }
 
   private async consultarCorrelativasPorRed(
@@ -687,9 +640,7 @@ export class ControladorExtensionChrome {
   private construirHtmlContenidoPopoverCorrelativas(
     materia: Materia,
   ): string {
-    const correlativas =
-      this.cacheCorrelativasPorMateria.get(materia.obtenerNombre()) ??
-      materia.obtenerCorrelativas();
+    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
 
     if (correlativas.length === 0) {
       return `<div style="color: #666; font-weight: normal;">${ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS}</div>`;
@@ -776,14 +727,9 @@ export class ControladorExtensionChrome {
       const porcentaje =
         ((indice + 1) / total) * ControladorExtensionChrome.PORCENTAJE_COMPLETO;
       this.mostrarPantallaDeCarga(porcentaje);
-      const correlativas =
-        await this.programaActual.consultarCorrelativasDeMateria(
-          plan,
-          materia.obtenerNombre(),
-        );
-      this.cacheCorrelativasPorMateria.set(
+      await this.programaActual.consultarCorrelativasDeMateria(
+        plan,
         materia.obtenerNombre(),
-        correlativas,
       );
     }
   }
@@ -1033,10 +979,14 @@ export class ControladorExtensionChrome {
   private obtenerCorrelativasDeMateriaEnCache(
     materia: Materia,
   ): ReadonlyArray<Materia> {
-    return (
-      this.cacheCorrelativasPorMateria.get(materia.obtenerNombre()) ??
-      materia.obtenerCorrelativas()
-    );
+    if (this.programaActual && this.planActual) {
+      return this.programaActual.obtenerCorrelativasGuardadas(
+        this.planActual,
+        materia.obtenerNombre(),
+      );
+    }
+
+    return materia.obtenerCorrelativas();
   }
 
   private dividirNombreEnLineasParaTarjeta(
