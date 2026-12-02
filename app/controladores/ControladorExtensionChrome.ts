@@ -77,7 +77,6 @@ export class ControladorExtensionChrome {
     "IV",
     "V",
   ];
-  private static readonly ORIGEN_EN_CURSO = "EnCurso";
   private static readonly PATRON_NOMBRE_Y_CODIGO = /^(.*?)\s*(\([^()]+\))$/;
 
   private ejecutando = false;
@@ -1120,9 +1119,7 @@ export class ControladorExtensionChrome {
       };
     }
 
-    if (
-      materia.obtenerOrigen() === ControladorExtensionChrome.ORIGEN_EN_CURSO
-    ) {
+    if (materia.estaEnCurso()) {
       return {
         borde: "#ffd54f",
         fondo: "#fff9c4",
@@ -1131,7 +1128,13 @@ export class ControladorExtensionChrome {
       };
     }
 
-    if (this.estaDisponibleParaCursar(materia)) {
+    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
+    if (
+      materia.estaDisponibleParaCursar(
+        correlativas,
+        this.datosDiagramaPrecargados,
+      )
+    ) {
       return {
         borde: "#9575cd",
         fondo: "#B39DDB",
@@ -1146,22 +1149,6 @@ export class ControladorExtensionChrome {
       texto: "#333333",
       pesoFuente: "normal",
     };
-  }
-
-  private estaDisponibleParaCursar(materia: Materia): boolean {
-    if (materia.obtenerIdElemento().length === 0) {
-      return true;
-    }
-
-    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
-    if (correlativas.length === 0) {
-      return this.datosDiagramaPrecargados;
-    }
-
-    return correlativas.every(
-      (correlativa) =>
-        correlativa.estaAprobada() || correlativa.estaRegularizada(),
-    );
   }
 
   private construirHtmlListaMaterias(
