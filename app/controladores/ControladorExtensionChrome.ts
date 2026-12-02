@@ -512,7 +512,7 @@ export class ControladorExtensionChrome {
           contenedor,
           planActualizado.obtenerAgrupamientos(),
         );
-        const planEnriquecido = this.programaActual
+        const planConCorrelativas = this.programaActual
           ? await this.programaActual.cargarCorrelativasDelPlan(
               planActualizado,
               (completadas, total) => {
@@ -525,7 +525,7 @@ export class ControladorExtensionChrome {
           : planActualizado;
         this.datosDiagramaPrecargados = true;
         this.mostrandoDiagrama = true;
-        this.renderizarPanelMetricasYDiagrama(contenedor, planEnriquecido);
+        this.renderizarPanelMetricasYDiagrama(contenedor, planConCorrelativas);
         this.aplicarVisibilidadModoDiagrama(contenedor);
         return;
       } finally {

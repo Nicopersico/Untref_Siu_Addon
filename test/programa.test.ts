@@ -149,7 +149,7 @@ describe("Programa", () => {
     expect(correlativas[1].estaRegularizada()).toBe(true);
   });
 
-  test("deberia cargar y enriquecer todas las correlativas del plan notificando el progreso", async () => {
+  test("deberia cargar y agregar todas las correlativas del plan notificando el progreso", async () => {
     const algebra = new Materia("Álgebra I (001)", 1, 1, "Examen", "");
     const basesDeDatos = new Materia("Bases de Datos (003)", 2, 1, "", "103");
     const optativa = new Materia("Optativa IA (901)", 4, 1, "", "901");
@@ -173,7 +173,7 @@ describe("Programa", () => {
     const programa = new Programa(puertoStub, repositorio);
     const progresos: Array<[number, number]> = [];
 
-    const planEnriquecido = await programa.cargarCorrelativasDelPlan(
+    const planConCorrelativas = await programa.cargarCorrelativasDelPlan(
       plan,
       (completadas, total) => {
         progresos.push([completadas, total]);
@@ -185,15 +185,17 @@ describe("Programa", () => {
       [2, 2],
     ]);
 
-    const bdEnriquecida = planEnriquecido.buscarMateriaPorNombre(
+    const bdConCorrelativas = planConCorrelativas.buscarMateriaPorNombre(
       "Bases de Datos (003)",
     );
-    const optativaEnriquecida =
-      planEnriquecido.buscarMateriaPorNombre("Optativa IA (901)");
+    const optativaConCorrelativas =
+      planConCorrelativas.buscarMateriaPorNombre("Optativa IA (901)");
 
-    expect(bdEnriquecida?.estaDisponibleParaCursar()).toBe(true);
-    expect(bdEnriquecida?.obtenerCorrelativas()[0].estaAprobada()).toBe(true);
-    expect(optativaEnriquecida?.estaDisponibleParaCursar()).toBe(false);
+    expect(bdConCorrelativas?.estaDisponibleParaCursar()).toBe(true);
+    expect(bdConCorrelativas?.obtenerCorrelativas()[0].estaAprobada()).toBe(
+      true,
+    );
+    expect(optativaConCorrelativas?.estaDisponibleParaCursar()).toBe(false);
     expect(repositorio.buscarPorMateria("Bases de Datos (003)")).toHaveLength(
       1,
     );

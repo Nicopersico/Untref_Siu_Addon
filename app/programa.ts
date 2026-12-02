@@ -44,7 +44,7 @@ export class Programa {
       alAvanzar?.(indice + Programa.INDICE_INICIAL_PROGRESO, total);
     }
 
-    return plan.conCorrelativasPorMateria(correlativasPorMateria);
+    return plan.agregarCorrelativas(correlativasPorMateria);
   }
 
   public async consultarCorrelativasDeMateria(

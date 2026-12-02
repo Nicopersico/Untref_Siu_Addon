@@ -180,32 +180,40 @@ export class PlanDeEstudio {
     );
   }
 
-  public conCorrelativasPorMateria(
+  public agregarCorrelativas(
     correlativasPorNombre: ReadonlyMap<string, ReadonlyArray<Materia>>,
   ): PlanDeEstudio {
-    return this.enriquecerConCorrelativas(correlativasPorNombre, this);
+    return this.agregarCorrelativasConPlanRaiz(correlativasPorNombre, this);
   }
 
-  private enriquecerConCorrelativas(
+  private agregarCorrelativasConPlanRaiz(
     correlativasPorNombre: ReadonlyMap<string, ReadonlyArray<Materia>>,
     planRaiz: PlanDeEstudio,
   ): PlanDeEstudio {
-    const materiasEnriquecidas = this.materias.map((materia) =>
-      this.enriquecerMateria(materia, correlativasPorNombre, planRaiz),
+    const materiasConCorrelativas = this.materias.map((materia) =>
+      this.agregarCorrelativasAMateria(
+        materia,
+        correlativasPorNombre,
+        planRaiz,
+      ),
     );
-    const agrupamientosEnriquecidos = this.agrupamientos.map((agrupamiento) =>
-      agrupamiento.enriquecerConCorrelativas(correlativasPorNombre, planRaiz),
+    const agrupamientosConCorrelativas = this.agrupamientos.map(
+      (agrupamiento) =>
+        agrupamiento.agregarCorrelativasConPlanRaiz(
+          correlativasPorNombre,
+          planRaiz,
+        ),
     );
 
     return new PlanDeEstudio(
-      materiasEnriquecidas,
-      agrupamientosEnriquecidos,
+      materiasConCorrelativas,
+      agrupamientosConCorrelativas,
       this.nombre,
       this.reglaDeCumplimiento.obtenerCantidadRequerida(),
     );
   }
 
-  private enriquecerMateria(
+  private agregarCorrelativasAMateria(
     materia: Materia,
     correlativasPorNombre: ReadonlyMap<string, ReadonlyArray<Materia>>,
     planRaiz: PlanDeEstudio,
