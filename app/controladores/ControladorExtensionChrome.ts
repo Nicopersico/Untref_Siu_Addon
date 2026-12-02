@@ -160,7 +160,11 @@ export class ControladorExtensionChrome {
       planOrdenado.obtenerAgrupamientos(),
     );
 
-    this.renderizarPanelMetricasYDiagrama(contenedor, planOrdenado);
+    const planParaRender = this.datosDiagramaPrecargados
+      ? await this.programa.cargarCorrelativasDelPlan(planOrdenado)
+      : planOrdenado;
+
+    this.renderizarPanelMetricasYDiagrama(contenedor, planParaRender);
   }
 
   private mostrarPantallaDeCarga(porcentaje: number): void {
