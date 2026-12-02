@@ -17,6 +17,7 @@ export class Materia {
   private readonly origen: string;
   private readonly idElemento: string;
   private readonly correlativas: ReadonlyArray<Materia>;
+  private readonly correlativasResueltas: boolean;
 
   constructor(
     nombre: string,
@@ -25,6 +26,7 @@ export class Materia {
     origen: string = Materia.ORIGEN_POR_DEFECTO,
     idElemento: string = Materia.ID_ELEMENTO_POR_DEFECTO,
     correlativas: ReadonlyArray<Materia> = [],
+    correlativasResueltas?: boolean,
   ) {
     this.nombre = nombre;
     this.anio = anio;
@@ -32,6 +34,10 @@ export class Materia {
     this.origen = origen.trim();
     this.idElemento = idElemento.trim();
     this.correlativas = [...correlativas];
+    this.correlativasResueltas =
+      correlativasResueltas ??
+      (this.idElemento.length === Materia.IGUALDAD_NUMERICA ||
+        this.correlativas.length > Materia.IGUALDAD_NUMERICA);
   }
 
   public obtenerNombre(): string {
@@ -62,6 +68,10 @@ export class Materia {
     return this.correlativas.length > Materia.IGUALDAD_NUMERICA;
   }
 
+  public tieneCorrelativasConsultables(): boolean {
+    return this.idElemento.length > Materia.IGUALDAD_NUMERICA;
+  }
+
   public conCorrelativas(correlativas: ReadonlyArray<Materia>): Materia {
     return new Materia(
       this.nombre,
@@ -70,6 +80,7 @@ export class Materia {
       this.origen,
       this.idElemento,
       correlativas,
+      true,
     );
   }
 
@@ -91,7 +102,7 @@ export class Materia {
 
   public estaDisponibleParaCursar(
     correlativasEvaluadas: ReadonlyArray<Materia> = this.correlativas,
-    correlativasConsultadas: boolean = true,
+    correlativasConsultadas: boolean = this.correlativasResueltas,
   ): boolean {
     if (this.estaAprobada() || this.estaRegularizada() || this.estaEnCurso()) {
       return false;
