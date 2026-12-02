@@ -1,13 +1,11 @@
 import { Materia } from "./Materia";
+import { ReglaDeCumplimiento } from "./ReglaDeCumplimiento";
 
 export class PlanDeEstudio {
   private static readonly NOMBRE_POR_DEFECTO = "";
   private static readonly CANTIDAD_NO_REQUERIDA = 0;
   private static readonly PORCENTAJE_CIEN = 100;
   private static readonly FACTOR_REDONDEO_DECIMAL = 10;
-  private static readonly ESTADO_CUMPLIDO = "Cumplido";
-  private static readonly ESTADO_EN_PROGRESO = "En progreso";
-  private static readonly ESTADO_PENDIENTE = "Pendiente";
   private static readonly PREFIJO_APROBADAS = "APROBADAS:";
   private static readonly PREFIJO_REGULARIZADAS = "REGULARIZADAS:";
   private static readonly SUFIJO_ORDINAL_APOCOPADO = ".er";
@@ -20,7 +18,7 @@ export class PlanDeEstudio {
   private readonly materias: ReadonlyArray<Materia>;
   private readonly agrupamientos: ReadonlyArray<PlanDeEstudio>;
   private readonly nombre: string;
-  private readonly cantidadRequerida: number;
+  private readonly reglaDeCumplimiento: ReglaDeCumplimiento;
 
   constructor(
     materias: ReadonlyArray<Materia>,
@@ -31,7 +29,7 @@ export class PlanDeEstudio {
     this.materias = [...materias];
     this.agrupamientos = [...agrupamientos];
     this.nombre = nombre;
-    this.cantidadRequerida = cantidadRequerida;
+    this.reglaDeCumplimiento = new ReglaDeCumplimiento(cantidadRequerida);
   }
 
   public obtenerNombre(): string {
@@ -47,7 +45,7 @@ export class PlanDeEstudio {
   }
 
   public obtenerCantidadRequerida(): number {
-    return this.cantidadRequerida;
+    return this.reglaDeCumplimiento.obtenerCantidadRequerida();
   }
 
   public ordenar(): PlanDeEstudio {
@@ -58,7 +56,7 @@ export class PlanDeEstudio {
       materiasOrdenadas,
       agrupamientosOrdenados,
       this.nombre,
-      this.cantidadRequerida,
+      this.reglaDeCumplimiento.obtenerCantidadRequerida(),
     );
   }
 
@@ -104,12 +102,11 @@ export class PlanDeEstudio {
     const aprobadasContadas = this.obtenerCantidadAprobadasContabilizadas();
     const regularizadasContadas =
       this.obtenerCantidadRegularizadasContabilizadas();
-    const estadoTexto = this.determinarEtiquetaEstado(
+
+    return this.reglaDeCumplimiento.obtenerEstadoCumplimiento(
       aprobadasContadas,
       regularizadasContadas,
     );
-
-    return `${estadoTexto} (${aprobadasContadas}/${this.cantidadRequerida})`;
   }
 
   public obtenerResumenAprobadas(): string {
@@ -270,57 +267,16 @@ export class PlanDeEstudio {
   }
 
   private obtenerMateriasAprobadasContabilizadas(): ReadonlyArray<Materia> {
-    const aprobadas = this.filtrarAprobadasDirectas();
-    if (!this.tieneReglaDeCumplimiento()) {
-      return aprobadas;
-    }
-
-    return aprobadas.slice(
-      PlanDeEstudio.CANTIDAD_NO_REQUERIDA,
-      this.cantidadRequerida,
+    return this.reglaDeCumplimiento.contabilizarAprobadas(
+      this.filtrarAprobadasDirectas(),
     );
   }
 
   private obtenerMateriasRegularizadasContabilizadas(): ReadonlyArray<Materia> {
-    const regularizadas = this.filtrarRegularizadasDirectas();
-    if (!this.tieneReglaDeCumplimiento()) {
-      return regularizadas;
-    }
-
-    const cupoRestante = Math.max(
-      PlanDeEstudio.CANTIDAD_NO_REQUERIDA,
-      this.cantidadRequerida - this.obtenerCantidadAprobadasContabilizadas(),
+    return this.reglaDeCumplimiento.contabilizarRegularizadas(
+      this.filtrarRegularizadasDirectas(),
+      this.obtenerCantidadAprobadasContabilizadas(),
     );
-
-    return regularizadas.slice(
-      PlanDeEstudio.CANTIDAD_NO_REQUERIDA,
-      cupoRestante,
-    );
-  }
-
-  private tieneReglaDeCumplimiento(): boolean {
-    return this.cantidadRequerida > PlanDeEstudio.CANTIDAD_NO_REQUERIDA;
-  }
-
-  private determinarEtiquetaEstado(
-    aprobadasContadas: number,
-    regularizadasContadas: number,
-  ): string {
-    if (
-      this.tieneReglaDeCumplimiento() &&
-      aprobadasContadas >= this.cantidadRequerida
-    ) {
-      return PlanDeEstudio.ESTADO_CUMPLIDO;
-    }
-
-    if (
-      aprobadasContadas + regularizadasContadas >
-      PlanDeEstudio.CANTIDAD_NO_REQUERIDA
-    ) {
-      return PlanDeEstudio.ESTADO_EN_PROGRESO;
-    }
-
-    return PlanDeEstudio.ESTADO_PENDIENTE;
   }
 
   private formatearPorcentaje(cantidad: number, total: number): string {
