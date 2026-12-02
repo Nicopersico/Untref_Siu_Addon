@@ -72,7 +72,6 @@ export class ControladorExtensionChrome {
   private mostrandoDiagrama = false;
   private datosDiagramaPrecargados = false;
   private programaActual: Programa | null = null;
-  private planActual: PlanDeEstudio | null = null;
   private readonly adaptadorHttpSiu: AdaptadorHttpSiu;
   private readonly repositorioCorrelativas: RepositorioCorrelativas;
 
@@ -235,7 +234,6 @@ export class ControladorExtensionChrome {
     const programa = new Programa(adaptador, this.repositorioCorrelativas);
     const plan = await programa.consultarPlanDeEstudio(contenedor.innerHTML);
     this.programaActual = programa;
-    this.planActual = plan;
 
     return plan;
   }
@@ -467,7 +465,7 @@ export class ControladorExtensionChrome {
   private construirHtmlContenidoPopoverCorrelativas(
     materia: Materia,
   ): string {
-    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
+    const correlativas = materia.obtenerCorrelativas();
 
     if (correlativas.length === 0) {
       return `<div style="color: #666; font-weight: normal;">${ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS}</div>`;
@@ -514,10 +512,20 @@ export class ControladorExtensionChrome {
           contenedor,
           planActualizado.obtenerAgrupamientos(),
         );
-        await this.precargarTodasLasCorrelativasDelPlan(planActualizado);
+        const planEnriquecido = this.programaActual
+          ? await this.programaActual.cargarCorrelativasDelPlan(
+              planActualizado,
+              (completadas, total) => {
+                const porcentaje =
+                  (completadas / total) *
+                  ControladorExtensionChrome.PORCENTAJE_COMPLETO;
+                this.mostrarPantallaDeCarga(porcentaje);
+              },
+            )
+          : planActualizado;
         this.datosDiagramaPrecargados = true;
         this.mostrandoDiagrama = true;
-        this.renderizarPanelMetricasYDiagrama(contenedor, planActualizado);
+        this.renderizarPanelMetricasYDiagrama(contenedor, planEnriquecido);
         this.aplicarVisibilidadModoDiagrama(contenedor);
         return;
       } finally {
@@ -528,37 +536,6 @@ export class ControladorExtensionChrome {
 
     this.mostrandoDiagrama = !this.mostrandoDiagrama;
     this.aplicarVisibilidadModoDiagrama(contenedor);
-  }
-
-  private async precargarTodasLasCorrelativasDelPlan(
-    plan: PlanDeEstudio,
-  ): Promise<void> {
-    if (!this.programaActual) {
-      return;
-    }
-
-    const materiasDeAgrupamientos = plan
-      .obtenerAgrupamientos()
-      .flatMap((grupo) => grupo.obtenerMaterias());
-    const todasLasMaterias = [
-      ...plan.obtenerMaterias(),
-      ...materiasDeAgrupamientos,
-    ];
-    const materiasConCorrelativas = todasLasMaterias.filter(
-      (materia) => materia.obtenerIdElemento().length > 0,
-    );
-    const total = materiasConCorrelativas.length;
-
-    for (let indice = 0; indice < total; indice++) {
-      const materia = materiasConCorrelativas[indice];
-      const porcentaje =
-        ((indice + 1) / total) * ControladorExtensionChrome.PORCENTAJE_COMPLETO;
-      this.mostrarPantallaDeCarga(porcentaje);
-      await this.programaActual.consultarCorrelativasDeMateria(
-        plan,
-        materia.obtenerNombre(),
-      );
-    }
   }
 
   private aplicarVisibilidadModoDiagrama(contenedor: HTMLElement): void {
@@ -772,11 +749,7 @@ export class ControladorExtensionChrome {
     )
       .map((linea) => `<div style="white-space: nowrap;">${linea}</div>`)
       .join("");
-    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
-    const mostrarBotonInfo =
-      correlativas.length > 0 ||
-      (!this.datosDiagramaPrecargados &&
-        materia.obtenerIdElemento().length > 0);
+    const mostrarBotonInfo = materia.tieneCorrelativas();
     const paddingTarjeta = mostrarBotonInfo ? "6px 18px 5px 7px" : "5px 7px";
     const htmlBotonYPopover = mostrarBotonInfo
       ? this.construirHtmlBotonYPopoverCorrelativas(materia)
@@ -801,19 +774,6 @@ export class ControladorExtensionChrome {
         ${htmlContenidoPopover}
       </div>
     `;
-  }
-
-  private obtenerCorrelativasDeMateriaEnCache(
-    materia: Materia,
-  ): ReadonlyArray<Materia> {
-    if (this.programaActual && this.planActual) {
-      return this.programaActual.obtenerCorrelativasGuardadas(
-        this.planActual,
-        materia.obtenerNombre(),
-      );
-    }
-
-    return materia.obtenerCorrelativas();
   }
 
   private dividirNombreEnLineasParaTarjeta(
@@ -956,13 +916,7 @@ export class ControladorExtensionChrome {
       };
     }
 
-    const correlativas = this.obtenerCorrelativasDeMateriaEnCache(materia);
-    if (
-      materia.estaDisponibleParaCursar(
-        correlativas,
-        this.datosDiagramaPrecargados,
-      )
-    ) {
+    if (materia.estaDisponibleParaCursar()) {
       return {
         borde: "#9575cd",
         fondo: "#B39DDB",

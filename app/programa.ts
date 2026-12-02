@@ -70,25 +70,6 @@ export class Programa {
     return plan.sincronizarEstadoCorrelativas(correlativasCrudas);
   }
 
-  public obtenerCorrelativasGuardadas(
-    plan: PlanDeEstudio,
-    nombreMateria: string,
-  ): ReadonlyArray<Materia> {
-    const materia = plan.buscarMateriaPorNombre(nombreMateria);
-    if (!materia) {
-      return [];
-    }
-
-    const guardadas = this.repositorioCorrelativas.buscarPorMateria(
-      materia.obtenerNombre(),
-    );
-    if (guardadas === null) {
-      return materia.obtenerCorrelativas();
-    }
-
-    return plan.sincronizarEstadoCorrelativas(guardadas);
-  }
-
   private async obtenerCorrelativasDesdePuerto(
     materia: Materia,
   ): Promise<ReadonlyArray<Materia>> {

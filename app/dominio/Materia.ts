@@ -100,23 +100,16 @@ export class Materia {
     return this.origen === Materia.ORIGEN_EN_CURSO;
   }
 
-  public estaDisponibleParaCursar(
-    correlativasEvaluadas: ReadonlyArray<Materia> = this.correlativas,
-    correlativasConsultadas: boolean = this.correlativasResueltas,
-  ): boolean {
+  public estaDisponibleParaCursar(): boolean {
     if (this.estaAprobada() || this.estaRegularizada() || this.estaEnCurso()) {
       return false;
     }
 
-    if (this.idElemento.length === Materia.IGUALDAD_NUMERICA) {
-      return this.correlativasCumplidas(correlativasEvaluadas);
+    if (!this.correlativasResueltas) {
+      return false;
     }
 
-    if (correlativasEvaluadas.length === Materia.IGUALDAD_NUMERICA) {
-      return correlativasConsultadas;
-    }
-
-    return this.correlativasCumplidas(correlativasEvaluadas);
+    return this.correlativasCumplidas(this.correlativas);
   }
 
   private correlativasCumplidas(

@@ -147,12 +147,6 @@ describe("Programa", () => {
     ]);
     expect(correlativas[0].estaAprobada()).toBe(true);
     expect(correlativas[1].estaRegularizada()).toBe(true);
-    expect(
-      programa.obtenerCorrelativasGuardadas(
-        planActualizado,
-        "Ingeniería de Software",
-      ),
-    ).toEqual(correlativas);
   });
 
   test("deberia cargar y enriquecer todas las correlativas del plan notificando el progreso", async () => {
