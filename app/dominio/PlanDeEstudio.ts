@@ -174,6 +174,52 @@ export class PlanDeEstudio {
     });
   }
 
+  public obtenerMateriasConCorrelativasConsultables(): ReadonlyArray<Materia> {
+    return this.obtenerTodasLasMateriasDelPlan().filter((materia) =>
+      materia.tieneCorrelativasConsultables(),
+    );
+  }
+
+  public conCorrelativasPorMateria(
+    correlativasPorNombre: ReadonlyMap<string, ReadonlyArray<Materia>>,
+  ): PlanDeEstudio {
+    return this.enriquecerConCorrelativas(correlativasPorNombre, this);
+  }
+
+  private enriquecerConCorrelativas(
+    correlativasPorNombre: ReadonlyMap<string, ReadonlyArray<Materia>>,
+    planRaiz: PlanDeEstudio,
+  ): PlanDeEstudio {
+    const materiasEnriquecidas = this.materias.map((materia) =>
+      this.enriquecerMateria(materia, correlativasPorNombre, planRaiz),
+    );
+    const agrupamientosEnriquecidos = this.agrupamientos.map((agrupamiento) =>
+      agrupamiento.enriquecerConCorrelativas(correlativasPorNombre, planRaiz),
+    );
+
+    return new PlanDeEstudio(
+      materiasEnriquecidas,
+      agrupamientosEnriquecidos,
+      this.nombre,
+      this.reglaDeCumplimiento.obtenerCantidadRequerida(),
+    );
+  }
+
+  private enriquecerMateria(
+    materia: Materia,
+    correlativasPorNombre: ReadonlyMap<string, ReadonlyArray<Materia>>,
+    planRaiz: PlanDeEstudio,
+  ): Materia {
+    const correlativas = correlativasPorNombre.get(materia.obtenerNombre());
+    if (correlativas === undefined) {
+      return materia;
+    }
+
+    return materia.conCorrelativas(
+      planRaiz.sincronizarEstadoCorrelativas(correlativas),
+    );
+  }
+
   private obtenerTodasLasMateriasDelPlan(): ReadonlyArray<Materia> {
     const materiasDeAgrupamientos = this.agrupamientos.flatMap((agrupamiento) =>
       agrupamiento.obtenerMaterias(),

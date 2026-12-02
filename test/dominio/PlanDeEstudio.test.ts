@@ -302,4 +302,48 @@ describe("PlanDeEstudio", () => {
     expect(correlativasSincronizadas[0].estaAprobada()).toBe(true);
     expect(correlativasSincronizadas[1].estaAprobada()).toBe(false);
   });
+
+  test("deberia listar materias consultables y enriquecer tanto materias principales como agrupamientos con sus correlativas sincronizadas", () => {
+    const algebra = new Materia("Álgebra I (001)", 1, 1, "Examen", "");
+    const basesDeDatos = new Materia("Bases de Datos (003)", 2, 1, "", "103");
+    const optativa = new Materia("Optativa IA (901)", 4, 1, "", "901");
+
+    const plan = new PlanDeEstudio(
+      [algebra, basesDeDatos],
+      [new PlanDeEstudio([optativa], [], "Optativas", 1)],
+    );
+
+    expect(
+      plan
+        .obtenerMateriasConCorrelativasConsultables()
+        .map((m) => m.obtenerNombre()),
+    ).toEqual(["Bases de Datos (003)", "Optativa IA (901)"]);
+
+    const mapaCorrelativas = new Map<string, ReadonlyArray<Materia>>([
+      ["Bases de Datos (003)", [new Materia("Álgebra I (001)", 1, 1, "")]],
+      ["Optativa IA (901)", [new Materia("Bases de Datos (003)", 1, 1, "")]],
+    ]);
+
+    const planEnriquecido = plan.conCorrelativasPorMateria(mapaCorrelativas);
+    const bdEnriquecida = planEnriquecido.buscarMateriaPorNombre(
+      "Bases de Datos (003)",
+    );
+    const optativaEnriquecida =
+      planEnriquecido.buscarMateriaPorNombre("Optativa IA (901)");
+
+    expect(bdEnriquecida?.tieneCorrelativas()).toBe(true);
+    expect(bdEnriquecida?.obtenerCorrelativas()[0].estaAprobada()).toBe(true);
+    expect(bdEnriquecida?.estaDisponibleParaCursar()).toBe(true);
+
+    expect(optativaEnriquecida?.tieneCorrelativas()).toBe(true);
+    expect(optativaEnriquecida?.obtenerCorrelativas()[0].estaAprobada()).toBe(
+      false,
+    );
+    expect(optativaEnriquecida?.estaDisponibleParaCursar()).toBe(false);
+    expect(
+      planEnriquecido
+        .buscarAgrupamientoPorNombre("Optativas")
+        ?.obtenerCantidadRequerida(),
+    ).toBe(1);
+  });
 });
