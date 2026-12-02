@@ -1,6 +1,7 @@
 import assert from "assert";
 import { DataTable, Given, Then, When } from "@cucumber/cucumber";
 import { AdaptadorPlanDeEstudioSiu } from "../../app/adaptadores/AdaptadorPlanDeEstudioSiu";
+import { RepositorioCorrelativasEnMemoria } from "../../app/adaptadores/RepositorioCorrelativasEnMemoria";
 import { Programa } from "../../app/programa";
 import { MundoPlanEstudio } from "../support/world";
 
@@ -87,7 +88,10 @@ async function asegurarProgramaInicializado(
     },
   });
 
-  mundo.programaActual = new Programa(adaptador);
+  mundo.programaActual = new Programa(
+    adaptador,
+    new RepositorioCorrelativasEnMemoria(),
+  );
   mundo.planConsultado = await mundo.programaActual.consultarPlanDeEstudio(
     mundo.htmlPagina,
   );

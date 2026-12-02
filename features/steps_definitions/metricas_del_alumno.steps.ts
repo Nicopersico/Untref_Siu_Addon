@@ -1,6 +1,7 @@
 import assert from "assert";
 import { Given, Then, When } from "@cucumber/cucumber";
 import { AdaptadorPlanDeEstudioSiu } from "../../app/adaptadores/AdaptadorPlanDeEstudioSiu";
+import { RepositorioCorrelativasEnMemoria } from "../../app/adaptadores/RepositorioCorrelativasEnMemoria";
 import { Programa } from "../../app/programa";
 import { ConfiguracionGrupoMuestra, MundoPlanEstudio } from "../support/world";
 
@@ -212,7 +213,10 @@ When(
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
         respuestasOptativas[idElemento] ?? "",
     });
-    const programa = new Programa(adaptador);
+    const programa = new Programa(
+      adaptador,
+      new RepositorioCorrelativasEnMemoria(),
+    );
     this.planConsultado = await programa.consultarPlanDeEstudio(htmlPagina);
   },
 );

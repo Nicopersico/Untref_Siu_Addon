@@ -4,12 +4,14 @@ import { PuertoPlanDeEstudio } from "./puertos/PuertoPlanDeEstudio";
 import { RepositorioCorrelativas } from "./puertos/RepositorioCorrelativas";
 
 export class Programa {
+  private static readonly INDICE_INICIAL_PROGRESO = 1;
+
   private readonly puertoPlanDeEstudio: PuertoPlanDeEstudio;
   private readonly repositorioCorrelativas: RepositorioCorrelativas;
 
   constructor(
     puertoPlanDeEstudio: PuertoPlanDeEstudio,
-    repositorioCorrelativas: RepositorioCorrelativas = Programa.crearRepositorioPorDefecto(),
+    repositorioCorrelativas: RepositorioCorrelativas,
   ) {
     this.puertoPlanDeEstudio = puertoPlanDeEstudio;
     this.repositorioCorrelativas = repositorioCorrelativas;
@@ -21,6 +23,28 @@ export class Programa {
     const planOriginal =
       await this.puertoPlanDeEstudio.obtenerPlanDesdeHtml(htmlPagina);
     return planOriginal.ordenar();
+  }
+
+  public async cargarCorrelativasDelPlan(
+    plan: PlanDeEstudio,
+    alAvanzar?: (completadas: number, total: number) => void,
+  ): Promise<PlanDeEstudio> {
+    const materiasConsultables =
+      plan.obtenerMateriasConCorrelativasConsultables();
+    const total = materiasConsultables.length;
+    const correlativasPorMateria = new Map<string, ReadonlyArray<Materia>>();
+
+    for (let indice = 0; indice < total; indice++) {
+      const materia = materiasConsultables[indice];
+      const correlativas = await this.consultarCorrelativasDeMateria(
+        plan,
+        materia.obtenerNombre(),
+      );
+      correlativasPorMateria.set(materia.obtenerNombre(), correlativas);
+      alAvanzar?.(indice + Programa.INDICE_INICIAL_PROGRESO, total);
+    }
+
+    return plan.conCorrelativasPorMateria(correlativasPorMateria);
   }
 
   public async consultarCorrelativasDeMateria(
@@ -73,19 +97,5 @@ export class Programa {
     }
 
     return materia.obtenerCorrelativas();
-  }
-
-  private static crearRepositorioPorDefecto(): RepositorioCorrelativas {
-    const mapa = new Map<string, ReadonlyArray<Materia>>();
-    return {
-      buscarPorMateria: (nombreMateria: string) =>
-        mapa.get(nombreMateria) ?? null,
-      guardar: (
-        nombreMateria: string,
-        correlativas: ReadonlyArray<Materia>,
-      ) => {
-        mapa.set(nombreMateria, [...correlativas]);
-      },
-    };
   }
 }

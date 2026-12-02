@@ -1,6 +1,7 @@
 import assert from "assert";
 import { Given, Then, When } from "@cucumber/cucumber";
 import { AdaptadorPlanDeEstudioSiu } from "../../app/adaptadores/AdaptadorPlanDeEstudioSiu";
+import { RepositorioCorrelativasEnMemoria } from "../../app/adaptadores/RepositorioCorrelativasEnMemoria";
 import { Materia } from "../../app/dominio/Materia";
 import { Programa } from "../../app/programa";
 import { MundoPlanEstudio } from "../support/world";
@@ -104,7 +105,10 @@ When("el alumno consulta el plan de estudios", async function (this: MundoPlanEs
       obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
         this.respuestasOptativas[idElemento] ?? "",
     });
-    const programa = new Programa(adaptador);
+    const programa = new Programa(
+      adaptador,
+      new RepositorioCorrelativasEnMemoria(),
+    );
     this.planOriginal = await adaptador.obtenerPlanDesdeHtml(this.htmlPagina);
     this.planConsultado = await programa.consultarPlanDeEstudio(this.htmlPagina);
     this.errorProducido = null;

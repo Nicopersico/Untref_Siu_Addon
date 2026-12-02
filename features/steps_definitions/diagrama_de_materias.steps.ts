@@ -1,6 +1,7 @@
 import assert from "assert";
 import { Given, Then, When } from "@cucumber/cucumber";
 import { AdaptadorPlanDeEstudioSiu } from "../../app/adaptadores/AdaptadorPlanDeEstudioSiu";
+import { RepositorioCorrelativasEnMemoria } from "../../app/adaptadores/RepositorioCorrelativasEnMemoria";
 import { PlanDeEstudio } from "../../app/dominio/PlanDeEstudio";
 import { Programa } from "../../app/programa";
 import { MundoPlanEstudio } from "../support/world";
@@ -42,7 +43,10 @@ async function consultarDiagramaEnMundo(mundo: MundoPlanEstudio): Promise<void> 
         return mundo.respuestasOptativas[idElemento] ?? "";
       },
     });
-    const programa = new Programa(adaptador);
+    const programa = new Programa(
+      adaptador,
+      new RepositorioCorrelativasEnMemoria(),
+    );
     mundo.planOriginal = await adaptador.obtenerPlanDesdeHtml(mundo.htmlPagina);
     mundo.planConsultado = await programa.consultarPlanDeEstudio(
       mundo.htmlPagina,

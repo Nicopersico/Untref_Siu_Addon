@@ -27,7 +27,10 @@ describe("Programa", () => {
       obtenerPlanDesdeHtml: async () => planSinOrdenar,
     };
 
-    const programa = new Programa(puertoStub);
+    const programa = new Programa(
+      puertoStub,
+      new RepositorioCorrelativasEnMemoria(),
+    );
     const planConsultado = await programa.consultarPlanDeEstudio("<html></html>");
 
     expect(
@@ -83,7 +86,10 @@ describe("Programa", () => {
       },
     };
 
-    const programa = new Programa(puertoStub);
+    const programa = new Programa(
+      puertoStub,
+      new RepositorioCorrelativasEnMemoria(),
+    );
     const planConsultado = await programa.consultarPlanDeEstudio("<html></html>");
 
     const primeraConsulta = await programa.consultarCorrelativasDeMateria(
@@ -147,5 +153,56 @@ describe("Programa", () => {
         "Ingeniería de Software",
       ),
     ).toEqual(correlativas);
+  });
+
+  test("deberia cargar y enriquecer todas las correlativas del plan notificando el progreso", async () => {
+    const algebra = new Materia("Álgebra I (001)", 1, 1, "Examen", "");
+    const basesDeDatos = new Materia("Bases de Datos (003)", 2, 1, "", "103");
+    const optativa = new Materia("Optativa IA (901)", 4, 1, "", "901");
+
+    const plan = new PlanDeEstudio(
+      [algebra, basesDeDatos],
+      [new PlanDeEstudio([optativa], [], "Optativas", 1)],
+    );
+
+    const puertoStub: PuertoPlanDeEstudio = {
+      obtenerPlanDesdeHtml: async () => plan,
+      obtenerCorrelativasDeMateria: async (materia: Materia) => {
+        if (materia.obtenerIdElemento() === "103") {
+          return [new Materia("Álgebra I (001)", 1, 1, "")];
+        }
+        return [new Materia("Bases de Datos (003)", 1, 1, "")];
+      },
+    };
+
+    const repositorio = new RepositorioCorrelativasEnMemoria();
+    const programa = new Programa(puertoStub, repositorio);
+    const progresos: Array<[number, number]> = [];
+
+    const planEnriquecido = await programa.cargarCorrelativasDelPlan(
+      plan,
+      (completadas, total) => {
+        progresos.push([completadas, total]);
+      },
+    );
+
+    expect(progresos).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+
+    const bdEnriquecida = planEnriquecido.buscarMateriaPorNombre(
+      "Bases de Datos (003)",
+    );
+    const optativaEnriquecida =
+      planEnriquecido.buscarMateriaPorNombre("Optativa IA (901)");
+
+    expect(bdEnriquecida?.estaDisponibleParaCursar()).toBe(true);
+    expect(bdEnriquecida?.obtenerCorrelativas()[0].estaAprobada()).toBe(true);
+    expect(optativaEnriquecida?.estaDisponibleParaCursar()).toBe(false);
+    expect(repositorio.buscarPorMateria("Bases de Datos (003)")).toHaveLength(
+      1,
+    );
+    expect(repositorio.buscarPorMateria("Optativa IA (901)")).toHaveLength(1);
   });
 });
