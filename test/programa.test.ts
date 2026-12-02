@@ -1,5 +1,5 @@
 import { RepositorioCorrelativasEnMemoria } from "../app/adaptadores/RepositorioCorrelativasEnMemoria";
-import { Materia } from "../app/dominio/Materia";
+import { EstadoMateria, Materia } from "../app/dominio/Materia";
 import { PlanDeEstudio } from "../app/dominio/PlanDeEstudio";
 import { Programa } from "../app/programa";
 import { PuertoPlanDeEstudio } from "../app/puertos/PuertoPlanDeEstudio";
@@ -50,21 +50,21 @@ describe("Programa", () => {
       "Algoritmos y Programación I (001)",
       1,
       1,
-      "Examen",
+      EstadoMateria.APROBADA,
       "101",
     );
     const basesDeDatos = new Materia(
       "Bases de Datos (003)",
       2,
       1,
-      "",
+      EstadoMateria.PENDIENTE,
       "103",
     );
     const ingenieriaSoftware = new Materia(
       "Ingeniería de Software (004)",
       3,
       1,
-      "",
+      EstadoMateria.PENDIENTE,
       "104",
     );
 
@@ -80,8 +80,8 @@ describe("Programa", () => {
       obtenerCorrelativasDeMateria: async () => {
         llamadasAlPuerto++;
         return [
-          new Materia("Algoritmos y Programación I (001)", 1, 1, ""),
-          new Materia("Bases de Datos (003)", 1, 1, ""),
+          new Materia("Algoritmos y Programación I (001)", 1, 1),
+          new Materia("Bases de Datos (003)", 1, 1),
         ];
       },
     };
@@ -115,14 +115,25 @@ describe("Programa", () => {
   test("deberia reutilizar correlativas del repositorio inyectado sin consultar al puerto y sincronizando su estado con el plan actual", async () => {
     const repositorio = new RepositorioCorrelativasEnMemoria();
     repositorio.guardar("Ingeniería de Software (004)", [
-      new Materia("Algoritmos y Programación I (001)", 1, 1, ""),
-      new Materia("Bases de Datos (003)", 1, 1, ""),
+      new Materia("Algoritmos y Programación I (001)", 1, 1),
+      new Materia("Bases de Datos (003)", 1, 1),
     ]);
 
     const planActualizado = new PlanDeEstudio([
-      new Materia("Algoritmos y Programación I (001)", 1, 1, "Equivalencia"),
-      new Materia("Bases de Datos (003)", 2, 1, "Regularidad"),
-      new Materia("Ingeniería de Software (004)", 3, 1, "", "104"),
+      new Materia(
+        "Algoritmos y Programación I (001)",
+        1,
+        1,
+        EstadoMateria.APROBADA,
+      ),
+      new Materia("Bases de Datos (003)", 2, 1, EstadoMateria.REGULARIZADA),
+      new Materia(
+        "Ingeniería de Software (004)",
+        3,
+        1,
+        EstadoMateria.PENDIENTE,
+        "104",
+      ),
     ]);
 
     let llamadasAlPuerto = 0;
@@ -150,9 +161,27 @@ describe("Programa", () => {
   });
 
   test("deberia cargar y agregar todas las correlativas del plan notificando el progreso", async () => {
-    const algebra = new Materia("Álgebra I (001)", 1, 1, "Examen", "");
-    const basesDeDatos = new Materia("Bases de Datos (003)", 2, 1, "", "103");
-    const optativa = new Materia("Optativa IA (901)", 4, 1, "", "901");
+    const algebra = new Materia(
+      "Álgebra I (001)",
+      1,
+      1,
+      EstadoMateria.APROBADA,
+      "",
+    );
+    const basesDeDatos = new Materia(
+      "Bases de Datos (003)",
+      2,
+      1,
+      EstadoMateria.PENDIENTE,
+      "103",
+    );
+    const optativa = new Materia(
+      "Optativa IA (901)",
+      4,
+      1,
+      EstadoMateria.PENDIENTE,
+      "901",
+    );
 
     const plan = new PlanDeEstudio(
       [algebra, basesDeDatos],
@@ -163,9 +192,9 @@ describe("Programa", () => {
       obtenerPlanDesdeHtml: async () => plan,
       obtenerCorrelativasDeMateria: async (materia: Materia) => {
         if (materia.obtenerIdElemento() === "103") {
-          return [new Materia("Álgebra I (001)", 1, 1, "")];
+          return [new Materia("Álgebra I (001)", 1, 1)];
         }
-        return [new Materia("Bases de Datos (003)", 1, 1, "")];
+        return [new Materia("Bases de Datos (003)", 1, 1)];
       },
     };
 

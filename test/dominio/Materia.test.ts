@@ -1,4 +1,4 @@
-import { Materia } from "../../app/dominio/Materia";
+import { EstadoMateria, Materia } from "../../app/dominio/Materia";
 
 describe("Materia", () => {
   test("deberia crear una materia con su nombre, anio y cuatrimestre", () => {
@@ -7,6 +7,7 @@ describe("Materia", () => {
     expect(materia.obtenerNombre()).toBe("Algoritmos y Programación I (1701)");
     expect(materia.obtenerAnio()).toBe(1);
     expect(materia.obtenerCuatrimestre()).toBe(1);
+    expect(materia.obtenerEstado()).toBe(EstadoMateria.PENDIENTE);
   });
 
   test("deberia comparar dos materias ordenando primero por anio ascendente", () => {
@@ -42,19 +43,16 @@ describe("Materia", () => {
   );
 
   test.each([
-    ["Examen", true, false, false],
-    ["Promocion", true, false, false],
-    ["Promoción", true, false, false],
-    ["Equivalencia", true, false, false],
-    ["Regularidad", false, true, false],
-    ["EnCurso", false, false, true],
-    ["", false, false, false],
+    [EstadoMateria.APROBADA, true, false, false],
+    [EstadoMateria.REGULARIZADA, false, true, false],
+    [EstadoMateria.EN_CURSO, false, false, true],
+    [EstadoMateria.PENDIENTE, false, false, false],
   ])(
-    "deberia identificar si la materia con origen '%s' esta aprobada (%s), regularizada (%s) o en curso (%s)",
-    (origen, aprobadaEsperada, regularizadaEsperada, enCursoEsperada) => {
-      const materia = new Materia("Base de Datos (1717)", 3, 1, origen);
+    "deberia identificar si la materia con estado '%s' esta aprobada (%s), regularizada (%s) o en curso (%s)",
+    (estado, aprobadaEsperada, regularizadaEsperada, enCursoEsperada) => {
+      const materia = new Materia("Base de Datos (1717)", 3, 1, estado);
 
-      expect(materia.obtenerOrigen()).toBe(origen);
+      expect(materia.obtenerEstado()).toBe(estado);
       expect(materia.estaAprobada()).toBe(aprobadaEsperada);
       expect(materia.estaRegularizada()).toBe(regularizadaEsperada);
       expect(materia.estaEnCurso()).toBe(enCursoEsperada);
@@ -65,9 +63,13 @@ describe("Materia", () => {
     ["sin correlativas", new Materia("Álgebra I (1702)", 1, 1), true],
     [
       "con correlativas consultadas vacias",
-      new Materia("Bases de Datos (1717)", 2, 2, "", "1560").conCorrelativas(
-        [],
-      ),
+      new Materia(
+        "Bases de Datos (1717)",
+        2,
+        2,
+        EstadoMateria.PENDIENTE,
+        "1560",
+      ).conCorrelativas([]),
       true,
     ],
     [
@@ -76,11 +78,11 @@ describe("Materia", () => {
         "Ingeniería de Software (1720)",
         3,
         1,
-        "",
+        EstadoMateria.PENDIENTE,
         "1570",
       ).conCorrelativas([
-        new Materia("Algoritmos I (1701)", 1, 1, "Examen"),
-        new Materia("Bases de Datos (1717)", 2, 2, "Regularidad"),
+        new Materia("Algoritmos I (1701)", 1, 1, EstadoMateria.APROBADA),
+        new Materia("Bases de Datos (1717)", 2, 2, EstadoMateria.REGULARIZADA),
       ]),
       true,
     ],
@@ -90,28 +92,38 @@ describe("Materia", () => {
         "Ingeniería de Software (1720)",
         3,
         1,
-        "",
+        EstadoMateria.PENDIENTE,
         "1570",
       ).conCorrelativas([
-        new Materia("Algoritmos I (1701)", 1, 1, "Examen"),
-        new Materia("Bases de Datos (1717)", 2, 2, ""),
+        new Materia("Algoritmos I (1701)", 1, 1, EstadoMateria.APROBADA),
+        new Materia("Bases de Datos (1717)", 2, 2, EstadoMateria.PENDIENTE),
       ]),
       false,
     ],
     [
       "con correlativas aun no consultadas",
-      new Materia("Bases de Datos (1717)", 2, 2, "", "1560"),
+      new Materia(
+        "Bases de Datos (1717)",
+        2,
+        2,
+        EstadoMateria.PENDIENTE,
+        "1560",
+      ),
       false,
     ],
-    ["ya aprobada", new Materia("Álgebra I (1702)", 1, 1, "Examen"), false],
+    [
+      "ya aprobada",
+      new Materia("Álgebra I (1702)", 1, 1, EstadoMateria.APROBADA),
+      false,
+    ],
     [
       "ya regularizada",
-      new Materia("Álgebra I (1702)", 1, 1, "Regularidad"),
+      new Materia("Álgebra I (1702)", 1, 1, EstadoMateria.REGULARIZADA),
       false,
     ],
     [
       "actualmente en curso",
-      new Materia("Álgebra I (1702)", 1, 1, "EnCurso"),
+      new Materia("Álgebra I (1702)", 1, 1, EstadoMateria.EN_CURSO),
       false,
     ],
   ])(
@@ -126,13 +138,22 @@ describe("Materia", () => {
       "Algoritmos y Programación I (001)",
       1,
       1,
-      "Examen",
+      EstadoMateria.APROBADA,
     );
-    const correlativa2 = new Materia("Matemática Discreta (002)", 1, 1, "");
-    const materia = new Materia("Bases de Datos (1717)", 3, 1, "", "1570", [
-      correlativa1,
-      correlativa2,
-    ]);
+    const correlativa2 = new Materia(
+      "Matemática Discreta (002)",
+      1,
+      1,
+      EstadoMateria.PENDIENTE,
+    );
+    const materia = new Materia(
+      "Bases de Datos (1717)",
+      3,
+      1,
+      EstadoMateria.PENDIENTE,
+      "1570",
+      [correlativa1, correlativa2],
+    );
 
     expect(materia.obtenerIdElemento()).toBe("1570");
     expect(materia.tieneCorrelativas()).toBe(true);

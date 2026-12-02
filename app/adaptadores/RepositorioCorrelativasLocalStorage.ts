@@ -1,4 +1,4 @@
-import { Materia } from "../dominio/Materia";
+import { EstadoMateria, Materia } from "../dominio/Materia";
 import { RepositorioCorrelativas } from "../puertos/RepositorioCorrelativas";
 
 export interface AlmacenamientoClaveValor {
@@ -19,7 +19,6 @@ export class RepositorioCorrelativasLocalStorage
   private static readonly CLAVE_STORAGE = "untref_addon_correlativas_repo_v1";
   private static readonly ANIO_POR_DEFECTO = 1;
   private static readonly CUATRIMESTRE_POR_DEFECTO = 1;
-  private static readonly ORIGEN_SIN_SINCRONIZAR = "";
   private static readonly ID_ELEMENTO_POR_DEFECTO = "";
 
   private readonly almacenamiento: AlmacenamientoClaveValor | null;
@@ -127,7 +126,7 @@ export class RepositorioCorrelativasLocalStorage
       item.anio ?? RepositorioCorrelativasLocalStorage.ANIO_POR_DEFECTO,
       item.cuatrimestre ??
         RepositorioCorrelativasLocalStorage.CUATRIMESTRE_POR_DEFECTO,
-      RepositorioCorrelativasLocalStorage.ORIGEN_SIN_SINCRONIZAR,
+      EstadoMateria.PENDIENTE,
       item.idElemento ??
         RepositorioCorrelativasLocalStorage.ID_ELEMENTO_POR_DEFECTO,
     );

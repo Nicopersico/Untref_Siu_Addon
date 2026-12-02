@@ -2,7 +2,7 @@ import {
   AlmacenamientoClaveValor,
   RepositorioCorrelativasLocalStorage,
 } from "../../app/adaptadores/RepositorioCorrelativasLocalStorage";
-import { Materia } from "../../app/dominio/Materia";
+import { EstadoMateria, Materia } from "../../app/dominio/Materia";
 
 function crearAlmacenamientoFalso(
   datosIniciales: Record<string, string> = {},
@@ -31,8 +31,13 @@ describe("RepositorioCorrelativasLocalStorage", () => {
       almacenamiento,
     );
     const correlativas = [
-      new Materia("Algoritmos y Programación I (1701)", 1, 1, "Examen"),
-      new Materia("Matemática Discreta (1703)", 1, 2, ""),
+      new Materia(
+        "Algoritmos y Programación I (1701)",
+        1,
+        1,
+        EstadoMateria.APROBADA,
+      ),
+      new Materia("Matemática Discreta (1703)", 1, 2, EstadoMateria.PENDIENTE),
     ];
 
     repositorioEscritura.guardar("Bases de Datos (1717)", correlativas);

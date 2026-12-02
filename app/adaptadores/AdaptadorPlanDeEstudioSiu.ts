@@ -1,4 +1,4 @@
-import { Materia } from "../dominio/Materia";
+import { EstadoMateria, Materia } from "../dominio/Materia";
 import { PlanDeEstudio } from "../dominio/PlanDeEstudio";
 import { PuertoOptativasSiu } from "../puertos/PuertoOptativasSiu";
 import { PuertoPlanDeEstudio } from "../puertos/PuertoPlanDeEstudio";
@@ -24,8 +24,15 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
     /<tr[^>]*>\s*<td(?![^>]*\bcolspan\b)[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*>[\s\S]*?<\/td>\s*<\/tr>/g;
   private static readonly PATRON_ITEM_CORRELATIVA =
     /<li\s+[^>]*data-correlativa="true"[^>]*data-estado="([^"]*)"[^>]*>([\s\S]*?)<\/li>/g;
-  private static readonly ESTADO_APROBADA = "Aprobada";
-  private static readonly ORIGEN_EXAMEN = "Examen";
+  private static readonly ESTADO_APROBADA_SIU = "Aprobada";
+  private static readonly ORIGENES_APROBADOS_SIU: ReadonlyArray<string> = [
+    "Examen",
+    "Promocion",
+    "Promoción",
+    "Equivalencia",
+  ];
+  private static readonly ORIGEN_REGULARIDAD_SIU = "Regularidad";
+  private static readonly ORIGEN_EN_CURSO_SIU = "EnCurso";
   private static readonly ANIO_CORRELATIVA_POR_DEFECTO = 1;
   private static readonly PATRON_ETIQUETAS_HTML = /<[^>]+>/g;
   private static readonly PATRON_ESPACIOS_MULTIPLES = /\s+/g;
@@ -232,12 +239,29 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_CUARTO_GRUPO] ??
       AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
     const origen = this.limpiarTextoHtml(origenCrudo);
+    const estado = this.traducirOrigenAEstado(origen);
     const restoFilaHtml =
       coincidencia[AdaptadorPlanDeEstudioSiu.INDICE_QUINTO_GRUPO] ??
       AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
     const idElemento = this.extraerIdElementoCorrelativas(restoFilaHtml);
 
-    return new Materia(nombre, anio, cuatrimestre, origen, idElemento);
+    return new Materia(nombre, anio, cuatrimestre, estado, idElemento);
+  }
+
+  private traducirOrigenAEstado(origen: string): EstadoMateria {
+    if (AdaptadorPlanDeEstudioSiu.ORIGENES_APROBADOS_SIU.includes(origen)) {
+      return EstadoMateria.APROBADA;
+    }
+
+    if (origen === AdaptadorPlanDeEstudioSiu.ORIGEN_REGULARIDAD_SIU) {
+      return EstadoMateria.REGULARIZADA;
+    }
+
+    if (origen === AdaptadorPlanDeEstudioSiu.ORIGEN_EN_CURSO_SIU) {
+      return EstadoMateria.EN_CURSO;
+    }
+
+    return EstadoMateria.PENDIENTE;
   }
 
   private extraerIdElementoCorrelativas(restoFilaHtml: string): string {
@@ -299,16 +323,16 @@ export class AdaptadorPlanDeEstudioSiu implements PuertoPlanDeEstudio {
       );
       if (nombre.length > 0 && !nombresVistos.has(nombre)) {
         nombresVistos.add(nombre);
-        const origen =
-          estado === AdaptadorPlanDeEstudioSiu.ESTADO_APROBADA
-            ? AdaptadorPlanDeEstudioSiu.ORIGEN_EXAMEN
-            : AdaptadorPlanDeEstudioSiu.TEXTO_VACIO;
+        const estadoMateria =
+          estado === AdaptadorPlanDeEstudioSiu.ESTADO_APROBADA_SIU
+            ? EstadoMateria.APROBADA
+            : EstadoMateria.PENDIENTE;
         correlativas.push(
           new Materia(
             nombre,
             AdaptadorPlanDeEstudioSiu.ANIO_CORRELATIVA_POR_DEFECTO,
             AdaptadorPlanDeEstudioSiu.CUATRIMESTRE_POR_DEFECTO,
-            origen,
+            estadoMateria,
           ),
         );
       }

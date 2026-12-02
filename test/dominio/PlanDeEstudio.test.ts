@@ -1,4 +1,4 @@
-import { Materia } from "../../app/dominio/Materia";
+import { EstadoMateria, Materia } from "../../app/dominio/Materia";
 import { PlanDeEstudio } from "../../app/dominio/PlanDeEstudio";
 
 describe("PlanDeEstudio", () => {
@@ -99,10 +99,19 @@ describe("PlanDeEstudio", () => {
     ) => {
       const materias: Materia[] = [];
       for (let i = 0; i < aprobadasReales; i++) {
-        materias.push(new Materia(`Aprobada ${i + 1}`, 3, 1, "Examen"));
+        materias.push(
+          new Materia(`Aprobada ${i + 1}`, 3, 1, EstadoMateria.APROBADA),
+        );
       }
       for (let i = 0; i < regularizadasReales; i++) {
-        materias.push(new Materia(`Regularizada ${i + 1}`, 3, 1, "Regularidad"));
+        materias.push(
+          new Materia(
+            `Regularizada ${i + 1}`,
+            3,
+            1,
+            EstadoMateria.REGULARIZADA,
+          ),
+        );
       }
 
       const agrupamiento = new PlanDeEstudio(
@@ -125,8 +134,8 @@ describe("PlanDeEstudio", () => {
   test("deberia contabilizar todas las materias aprobadas cuando el agrupamiento no tiene regla de cumplimiento", () => {
     const agrupamientoSinRegla = new PlanDeEstudio(
       [
-        new Materia("Extracurricular 1", 1, 1, "Examen"),
-        new Materia("Extracurricular 2", 1, 2, "Examen"),
+        new Materia("Extracurricular 1", 1, 1, EstadoMateria.APROBADA),
+        new Materia("Extracurricular 2", 1, 2, EstadoMateria.APROBADA),
       ],
       [],
       "Actividades Extracurriculares",
@@ -140,16 +149,16 @@ describe("PlanDeEstudio", () => {
 
   test("deberia generar el informe total de aprobadas y regularizadas con sus porcentajes y listado detallado", () => {
     const obligatorias = [
-      new Materia("Obligatoria 1", 1, 1, "Examen"),
-      new Materia("Obligatoria 2", 1, 2, "Examen"),
-      new Materia("Obligatoria 3", 2, 1, "Regularidad"),
-      new Materia("Obligatoria 4", 2, 2, ""),
+      new Materia("Obligatoria 1", 1, 1, EstadoMateria.APROBADA),
+      new Materia("Obligatoria 2", 1, 2, EstadoMateria.APROBADA),
+      new Materia("Obligatoria 3", 2, 1, EstadoMateria.REGULARIZADA),
+      new Materia("Obligatoria 4", 2, 2, EstadoMateria.PENDIENTE),
     ];
     const optativasAreaA = new PlanDeEstudio(
       [
-        new Materia("Optativa A1", 3, 1, "Examen"),
-        new Materia("Optativa A2", 3, 2, "Examen"),
-        new Materia("Optativa A3", 3, 2, ""),
+        new Materia("Optativa A1", 3, 1, EstadoMateria.APROBADA),
+        new Materia("Optativa A2", 3, 2, EstadoMateria.APROBADA),
+        new Materia("Optativa A3", 3, 2, EstadoMateria.PENDIENTE),
       ],
       [],
       "Optativas Área A",
@@ -157,8 +166,8 @@ describe("PlanDeEstudio", () => {
     );
     const optativasAreaB = new PlanDeEstudio(
       [
-        new Materia("Optativa B1", 4, 1, "Regularidad"),
-        new Materia("Optativa B2", 4, 2, ""),
+        new Materia("Optativa B1", 4, 1, EstadoMateria.REGULARIZADA),
+        new Materia("Optativa B2", 4, 2, EstadoMateria.PENDIENTE),
       ],
       [],
       "Optativas Área B",
@@ -263,21 +272,21 @@ describe("PlanDeEstudio", () => {
       "Algoritmos y Programación I (001)",
       1,
       1,
-      "Examen",
+      EstadoMateria.APROBADA,
       "101",
     );
     const basesDeDatos = new Materia(
       "Bases de Datos (003)",
       2,
       1,
-      "",
+      EstadoMateria.PENDIENTE,
       "103",
     );
     const ingenieriaSoftware = new Materia(
       "Ingeniería de Software (004)",
       3,
       1,
-      "",
+      EstadoMateria.PENDIENTE,
       "104",
     );
 
@@ -295,8 +304,8 @@ describe("PlanDeEstudio", () => {
     );
 
     const correlativasSincronizadas = plan.sincronizarEstadoCorrelativas([
-      new Materia("Algoritmos y Programación I (001)", 1, 1, ""),
-      new Materia("Bases de Datos (003)", 1, 1, ""),
+      new Materia("Algoritmos y Programación I (001)", 1, 1),
+      new Materia("Bases de Datos (003)", 1, 1),
     ]);
 
     expect(correlativasSincronizadas[0].estaAprobada()).toBe(true);
@@ -304,9 +313,27 @@ describe("PlanDeEstudio", () => {
   });
 
   test("deberia listar materias consultables y agregar correlativas sincronizadas a materias principales y agrupamientos", () => {
-    const algebra = new Materia("Álgebra I (001)", 1, 1, "Examen", "");
-    const basesDeDatos = new Materia("Bases de Datos (003)", 2, 1, "", "103");
-    const optativa = new Materia("Optativa IA (901)", 4, 1, "", "901");
+    const algebra = new Materia(
+      "Álgebra I (001)",
+      1,
+      1,
+      EstadoMateria.APROBADA,
+      "",
+    );
+    const basesDeDatos = new Materia(
+      "Bases de Datos (003)",
+      2,
+      1,
+      EstadoMateria.PENDIENTE,
+      "103",
+    );
+    const optativa = new Materia(
+      "Optativa IA (901)",
+      4,
+      1,
+      EstadoMateria.PENDIENTE,
+      "901",
+    );
 
     const plan = new PlanDeEstudio(
       [algebra, basesDeDatos],
@@ -320,8 +347,8 @@ describe("PlanDeEstudio", () => {
     ).toEqual(["Bases de Datos (003)", "Optativa IA (901)"]);
 
     const mapaCorrelativas = new Map<string, ReadonlyArray<Materia>>([
-      ["Bases de Datos (003)", [new Materia("Álgebra I (001)", 1, 1, "")]],
-      ["Optativa IA (901)", [new Materia("Bases de Datos (003)", 1, 1, "")]],
+      ["Bases de Datos (003)", [new Materia("Álgebra I (001)", 1, 1)]],
+      ["Optativa IA (901)", [new Materia("Bases de Datos (003)", 1, 1)]],
     ]);
 
     const planConCorrelativas = plan.agregarCorrelativas(mapaCorrelativas);

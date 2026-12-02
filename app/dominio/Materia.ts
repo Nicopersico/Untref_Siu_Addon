@@ -1,20 +1,20 @@
+export enum EstadoMateria {
+  APROBADA = "APROBADA",
+  REGULARIZADA = "REGULARIZADA",
+  EN_CURSO = "EN_CURSO",
+  PENDIENTE = "PENDIENTE",
+}
+
 export class Materia {
   private static readonly IDIOMA_COMPARACION = "es";
   private static readonly SENSIBILIDAD_BASE = "base";
   private static readonly IGUALDAD_NUMERICA = 0;
-  private static readonly ORIGEN_POR_DEFECTO = "";
   private static readonly ID_ELEMENTO_POR_DEFECTO = "";
-  private static readonly ORIGEN_EXAMEN = "Examen";
-  private static readonly ORIGEN_PROMOCION = "Promocion";
-  private static readonly ORIGEN_PROMOCION_CON_TILDE = "Promoción";
-  private static readonly ORIGEN_EQUIVALENCIA = "Equivalencia";
-  private static readonly ORIGEN_REGULARIDAD = "Regularidad";
-  private static readonly ORIGEN_EN_CURSO = "EnCurso";
 
   private readonly nombre: string;
   private readonly anio: number;
   private readonly cuatrimestre: number;
-  private readonly origen: string;
+  private readonly estado: EstadoMateria;
   private readonly idElemento: string;
   private readonly correlativas: ReadonlyArray<Materia>;
   private readonly correlativasResueltas: boolean;
@@ -23,7 +23,7 @@ export class Materia {
     nombre: string,
     anio: number,
     cuatrimestre: number,
-    origen: string = Materia.ORIGEN_POR_DEFECTO,
+    estado: EstadoMateria = EstadoMateria.PENDIENTE,
     idElemento: string = Materia.ID_ELEMENTO_POR_DEFECTO,
     correlativas: ReadonlyArray<Materia> = [],
     correlativasResueltas?: boolean,
@@ -31,7 +31,7 @@ export class Materia {
     this.nombre = nombre;
     this.anio = anio;
     this.cuatrimestre = cuatrimestre;
-    this.origen = origen.trim();
+    this.estado = estado;
     this.idElemento = idElemento.trim();
     this.correlativas = [...correlativas];
     this.correlativasResueltas =
@@ -52,8 +52,8 @@ export class Materia {
     return this.cuatrimestre;
   }
 
-  public obtenerOrigen(): string {
-    return this.origen;
+  public obtenerEstado(): EstadoMateria {
+    return this.estado;
   }
 
   public obtenerIdElemento(): string {
@@ -77,31 +77,39 @@ export class Materia {
       this.nombre,
       this.anio,
       this.cuatrimestre,
-      this.origen,
+      this.estado,
       this.idElemento,
       correlativas,
       true,
     );
   }
 
-  public estaAprobada(): boolean {
-    return (
-      this.esOrigenExamen() ||
-      this.esOrigenPromocion() ||
-      this.esOrigenEquivalencia()
+  public conEstado(estado: EstadoMateria): Materia {
+    return new Materia(
+      this.nombre,
+      this.anio,
+      this.cuatrimestre,
+      estado,
+      this.idElemento,
+      this.correlativas,
+      this.correlativasResueltas,
     );
   }
 
+  public estaAprobada(): boolean {
+    return this.estado === EstadoMateria.APROBADA;
+  }
+
   public estaRegularizada(): boolean {
-    return this.origen === Materia.ORIGEN_REGULARIDAD;
+    return this.estado === EstadoMateria.REGULARIZADA;
   }
 
   public estaEnCurso(): boolean {
-    return this.origen === Materia.ORIGEN_EN_CURSO;
+    return this.estado === EstadoMateria.EN_CURSO;
   }
 
   public estaDisponibleParaCursar(): boolean {
-    if (this.estaAprobada() || this.estaRegularizada() || this.estaEnCurso()) {
+    if (this.estado !== EstadoMateria.PENDIENTE) {
       return false;
     }
 
@@ -119,21 +127,6 @@ export class Materia {
       (correlativa) =>
         correlativa.estaAprobada() || correlativa.estaRegularizada(),
     );
-  }
-
-  private esOrigenExamen(): boolean {
-    return this.origen === Materia.ORIGEN_EXAMEN;
-  }
-
-  private esOrigenPromocion(): boolean {
-    return (
-      this.origen === Materia.ORIGEN_PROMOCION ||
-      this.origen === Materia.ORIGEN_PROMOCION_CON_TILDE
-    );
-  }
-
-  private esOrigenEquivalencia(): boolean {
-    return this.origen === Materia.ORIGEN_EQUIVALENCIA;
   }
 
   public compararCon(otra: Materia): number {

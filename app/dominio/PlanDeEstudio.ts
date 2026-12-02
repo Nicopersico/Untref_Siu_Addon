@@ -164,13 +164,7 @@ export class PlanDeEstudio {
         return correlativa;
       }
 
-      return new Materia(
-        correlativa.obtenerNombre(),
-        correlativa.obtenerAnio(),
-        correlativa.obtenerCuatrimestre(),
-        materiaEnPlan.obtenerOrigen(),
-        correlativa.obtenerIdElemento(),
-      );
+      return correlativa.conEstado(materiaEnPlan.obtenerEstado());
     });
   }
 

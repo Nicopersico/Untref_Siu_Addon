@@ -1,4 +1,5 @@
 import { AdaptadorPlanDeEstudioSiu } from "../../app/adaptadores/AdaptadorPlanDeEstudioSiu";
+import { EstadoMateria } from "../../app/dominio/Materia";
 import { PuertoOptativasSiu } from "../../app/puertos/PuertoOptativasSiu";
 
 describe("AdaptadorPlanDeEstudioSiu", () => {
@@ -175,4 +176,26 @@ describe("AdaptadorPlanDeEstudioSiu", () => {
       "Álgebra I (1702)",
     ]);
   });
+
+  test.each([
+    ["Examen", EstadoMateria.APROBADA],
+    ["Promocion", EstadoMateria.APROBADA],
+    ["Promoción", EstadoMateria.APROBADA],
+    ["Equivalencia", EstadoMateria.APROBADA],
+    ["Regularidad", EstadoMateria.REGULARIZADA],
+    ["EnCurso", EstadoMateria.EN_CURSO],
+    ["", EstadoMateria.PENDIENTE],
+  ])(
+    "deberia traducir el origen SIU '%s' al estado de dominio '%s'",
+    async (origenSiu, estadoEsperado) => {
+      const htmlTabla = `<table class="table" summary="Materias"><tbody><tr class="materia"><td>Base de Datos (1717)</td><td>Materia</td><td>3</td><td>1er Cuatrimestre</td><td></td><td>${origenSiu}</td></tr></tbody></table>`;
+      const adaptador = new AdaptadorPlanDeEstudioSiu({
+        obtenerHtmlOptativasPorElemento: async () => "",
+      });
+
+      const plan = await adaptador.obtenerPlanDesdeHtml(htmlTabla);
+
+      expect(plan.obtenerMaterias()[0].obtenerEstado()).toBe(estadoEsperado);
+    },
+  );
 });
