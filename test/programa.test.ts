@@ -1,3 +1,4 @@
+import { RepositorioCorrelativasEnMemoria } from "../app/adaptadores/RepositorioCorrelativasEnMemoria";
 import { Materia } from "../app/dominio/Materia";
 import { PlanDeEstudio } from "../app/dominio/PlanDeEstudio";
 import { Programa } from "../app/programa";
@@ -103,5 +104,48 @@ describe("Programa", () => {
     );
     expect(llamadasAlPuerto).toBe(1);
     expect(segundaConsulta).toEqual(primeraConsulta);
+  });
+
+  test("deberia reutilizar correlativas del repositorio inyectado sin consultar al puerto y sincronizando su estado con el plan actual", async () => {
+    const repositorio = new RepositorioCorrelativasEnMemoria();
+    repositorio.guardar("Ingeniería de Software (004)", [
+      new Materia("Algoritmos y Programación I (001)", 1, 1, ""),
+      new Materia("Bases de Datos (003)", 1, 1, ""),
+    ]);
+
+    const planActualizado = new PlanDeEstudio([
+      new Materia("Algoritmos y Programación I (001)", 1, 1, "Equivalencia"),
+      new Materia("Bases de Datos (003)", 2, 1, "Regularidad"),
+      new Materia("Ingeniería de Software (004)", 3, 1, "", "104"),
+    ]);
+
+    let llamadasAlPuerto = 0;
+    const puertoStub: PuertoPlanDeEstudio = {
+      obtenerPlanDesdeHtml: async () => planActualizado,
+      obtenerCorrelativasDeMateria: async () => {
+        llamadasAlPuerto++;
+        return [];
+      },
+    };
+
+    const programa = new Programa(puertoStub, repositorio);
+    const correlativas = await programa.consultarCorrelativasDeMateria(
+      planActualizado,
+      "Ingeniería de Software",
+    );
+
+    expect(llamadasAlPuerto).toBe(0);
+    expect(correlativas.map((c) => c.obtenerNombre())).toEqual([
+      "Algoritmos y Programación I (001)",
+      "Bases de Datos (003)",
+    ]);
+    expect(correlativas[0].estaAprobada()).toBe(true);
+    expect(correlativas[1].estaRegularizada()).toBe(true);
+    expect(
+      programa.obtenerCorrelativasGuardadas(
+        planActualizado,
+        "Ingeniería de Software",
+      ),
+    ).toEqual(correlativas);
   });
 });
