@@ -1,10 +1,6 @@
-import { AdaptadorHttpSiu } from "../adaptadores/AdaptadorHttpSiu";
-import { AdaptadorPlanDeEstudioSiu } from "../adaptadores/AdaptadorPlanDeEstudioSiu";
-import { RepositorioCorrelativasLocalStorage } from "../adaptadores/RepositorioCorrelativasLocalStorage";
 import { Materia } from "../dominio/Materia";
 import { PlanDeEstudio } from "../dominio/PlanDeEstudio";
 import { Programa } from "../programa";
-import { RepositorioCorrelativas } from "../puertos/RepositorioCorrelativas";
 
 interface ParFilaMateria {
   nombre: string;
@@ -41,11 +37,6 @@ export class ControladorExtensionChrome {
     "Volver al listado de materias";
   private static readonly PORCENTAJE_INICIAL = 0;
   private static readonly PORCENTAJE_COMPLETO = 100;
-  private static readonly INTERVALO_ESPERA_PRECARGA_MS = 50;
-  private static readonly MAX_INTENTOS_ESPERA_PRECARGA = 40;
-  private static readonly ATRIBUTO_CARGADO = "data-cargado";
-  private static readonly VALOR_NO_CARGADO = "false";
-  private static readonly VALOR_CARGADO = "true";
   private static readonly CLASE_BOTON_INFO_CORRELATIVAS =
     "untref-addon-btn-correlativas";
   private static readonly CLASE_POPOVER_CORRELATIVAS =
@@ -71,16 +62,15 @@ export class ControladorExtensionChrome {
   private ejecutando = false;
   private mostrandoDiagrama = false;
   private datosDiagramaPrecargados = false;
-  private programaActual: Programa | null = null;
-  private readonly adaptadorHttpSiu: AdaptadorHttpSiu;
-  private readonly repositorioCorrelativas: RepositorioCorrelativas;
+  private readonly programa: Programa;
+  private readonly alHabilitarPrecargaRemota: () => void;
 
   constructor(
-    repositorioCorrelativas: RepositorioCorrelativas = new RepositorioCorrelativasLocalStorage(),
-    adaptadorHttpSiu: AdaptadorHttpSiu = new AdaptadorHttpSiu(),
+    programa: Programa,
+    alHabilitarPrecargaRemota: () => void = () => undefined,
   ) {
-    this.repositorioCorrelativas = repositorioCorrelativas;
-    this.adaptadorHttpSiu = adaptadorHttpSiu;
+    this.programa = programa;
+    this.alHabilitarPrecargaRemota = alHabilitarPrecargaRemota;
   }
 
   public iniciar(): void {
@@ -154,7 +144,9 @@ export class ControladorExtensionChrome {
       return;
     }
 
-    const planOrdenado = await this.ejecutarProgramaSobreDom(contenedor, false);
+    const planOrdenado = await this.programa.consultarPlanDeEstudio(
+      contenedor.innerHTML,
+    );
 
     if (necesitaOrdenarPrincipal) {
       this.reordenarCuerpoDeTabla(
@@ -213,183 +205,6 @@ export class ControladorExtensionChrome {
     if (pantalla) {
       pantalla.style.display = "none";
     }
-  }
-
-  private async ejecutarProgramaSobreDom(
-    contenedor: HTMLElement,
-    permitirPrecargaPorRed: boolean,
-  ): Promise<PlanDeEstudio> {
-    const adaptador = new AdaptadorPlanDeEstudioSiu({
-      obtenerHtmlOptativasPorElemento: async (idElemento: string) =>
-        this.obtenerHtmlOptativas(
-          contenedor,
-          idElemento,
-          permitirPrecargaPorRed,
-        ),
-      obtenerHtmlCorrelativasPorElemento: async (
-        idElemento: string,
-        idElementoPadre?: string,
-      ) => this.obtenerHtmlCorrelativas(contenedor, idElemento, idElementoPadre),
-    });
-    const programa = new Programa(adaptador, this.repositorioCorrelativas);
-    const plan = await programa.consultarPlanDeEstudio(contenedor.innerHTML);
-    this.programaActual = programa;
-
-    return plan;
-  }
-
-  private async obtenerHtmlCorrelativas(
-    contenedor: HTMLElement,
-    idElemento: string,
-    idElementoPadre: string = "",
-  ): Promise<string> {
-    const enlaceCorrelativas = contenedor.querySelector<HTMLElement>(
-      `a.ver_correlatividades[data-elemento="${idElemento}"]`,
-    );
-    const filaMateria = enlaceCorrelativas?.closest("tr.materia");
-    const filaCorrelatividades =
-      filaMateria?.nextElementSibling as HTMLElement | null;
-
-    if (
-      filaCorrelatividades &&
-      filaCorrelatividades.classList.contains(
-        ControladorExtensionChrome.CLASE_CORRELATIVIDADES,
-      ) &&
-      filaCorrelatividades.querySelector("td")
-    ) {
-      return filaCorrelatividades.innerHTML;
-    }
-
-    const elementoPadre =
-      enlaceCorrelativas?.getAttribute("data-elemento-padre") ??
-      idElementoPadre;
-    return this.adaptadorHttpSiu.obtenerHtmlCorrelativasPorElemento(
-      idElemento,
-      elementoPadre,
-    );
-  }
-
-  private async obtenerHtmlOptativas(
-    contenedor: HTMLElement,
-    idElemento: string,
-    permitirPrecargaPorRed: boolean,
-  ): Promise<string> {
-    const acordeon = contenedor.querySelector<HTMLElement>(
-      `.accordion[data-elemento="${idElemento}"]`,
-    );
-    const contenedorOptativas =
-      acordeon?.querySelector<HTMLElement>(".js-optativas");
-
-    if (
-      contenedorOptativas &&
-      contenedorOptativas.querySelector(
-        ControladorExtensionChrome.SELECTOR_FILA_MATERIA,
-      )
-    ) {
-      return contenedorOptativas.innerHTML;
-    }
-
-    const enCache = this.adaptadorHttpSiu.obtenerOptativasEnCache(idElemento);
-    if (enCache !== undefined) {
-      return enCache;
-    }
-
-    if (!permitirPrecargaPorRed) {
-      return "";
-    }
-
-    const htmlTablaRemota =
-      await this.adaptadorHttpSiu.obtenerHtmlOptativasPorElemento(idElemento);
-    if (htmlTablaRemota.trim().length > 0) {
-      if (acordeon && contenedorOptativas) {
-        this.inyectarOptativasEnAcordeon(
-          acordeon,
-          contenedorOptativas,
-          htmlTablaRemota,
-        );
-      }
-      return htmlTablaRemota;
-    }
-
-    if (acordeon && contenedorOptativas) {
-      const htmlDesplegado = await this.precargarAcordeonDesdeDom(
-        acordeon,
-        contenedorOptativas,
-      );
-      if (htmlDesplegado.trim().length > 0) {
-        this.adaptadorHttpSiu.registrarOptativasEnCache(
-          idElemento,
-          htmlDesplegado,
-        );
-        return htmlDesplegado;
-      }
-    }
-
-    this.adaptadorHttpSiu.registrarOptativasEnCache(idElemento, "");
-    return "";
-  }
-
-  private inyectarOptativasEnAcordeon(
-    acordeon: HTMLElement,
-    contenedorOptativas: HTMLElement,
-    htmlTabla: string,
-  ): void {
-    contenedorOptativas.innerHTML = htmlTabla;
-    acordeon.setAttribute(
-      ControladorExtensionChrome.ATRIBUTO_CARGADO,
-      ControladorExtensionChrome.VALOR_CARGADO,
-    );
-    const enlaceToggle = acordeon.querySelector<HTMLElement>(
-      ControladorExtensionChrome.SELECTOR_TITULO_ACORDEON,
-    );
-    enlaceToggle?.setAttribute("data-toggle", "collapse");
-  }
-
-  private async precargarAcordeonDesdeDom(
-    acordeon: HTMLElement,
-    contenedorOptativas: HTMLElement,
-  ): Promise<string> {
-    const enlaceToggle = acordeon.querySelector<HTMLElement>(
-      ControladorExtensionChrome.SELECTOR_TITULO_ACORDEON,
-    );
-    const noFueCargado =
-      acordeon.getAttribute(ControladorExtensionChrome.ATRIBUTO_CARGADO) ===
-      ControladorExtensionChrome.VALOR_NO_CARGADO;
-
-    if (!enlaceToggle || !noFueCargado) {
-      return contenedorOptativas.innerHTML;
-    }
-
-    acordeon.click();
-    enlaceToggle.click();
-
-    for (
-      let intento = 0;
-      intento < ControladorExtensionChrome.MAX_INTENTOS_ESPERA_PRECARGA;
-      intento++
-    ) {
-      if (
-        contenedorOptativas.querySelector(
-          ControladorExtensionChrome.SELECTOR_FILA_MATERIA,
-        )
-      ) {
-        break;
-      }
-      await new Promise((resolver) =>
-        setTimeout(
-          resolver,
-          ControladorExtensionChrome.INTERVALO_ESPERA_PRECARGA_MS,
-        ),
-      );
-    }
-
-    const cuerpoColapsable =
-      acordeon.querySelector<HTMLElement>(".accordion-body");
-    if (cuerpoColapsable?.classList.contains("in")) {
-      enlaceToggle.click();
-    }
-
-    return contenedorOptativas.innerHTML;
   }
 
   private renderizarPanelMetricasYDiagrama(
@@ -504,25 +319,24 @@ export class ControladorExtensionChrome {
       this.ejecutando = true;
       this.mostrarPantallaDeCarga(ControladorExtensionChrome.PORCENTAJE_INICIAL);
       try {
-        const planActualizado = await this.ejecutarProgramaSobreDom(
-          contenedor,
-          true,
+        this.alHabilitarPrecargaRemota();
+        const planActualizado = await this.programa.consultarPlanDeEstudio(
+          contenedor.innerHTML,
         );
         this.reordenarAcordeonesCargados(
           contenedor,
           planActualizado.obtenerAgrupamientos(),
         );
-        const planConCorrelativas = this.programaActual
-          ? await this.programaActual.cargarCorrelativasDelPlan(
-              planActualizado,
-              (completadas, total) => {
-                const porcentaje =
-                  (completadas / total) *
-                  ControladorExtensionChrome.PORCENTAJE_COMPLETO;
-                this.mostrarPantallaDeCarga(porcentaje);
-              },
-            )
-          : planActualizado;
+        const planConCorrelativas =
+          await this.programa.cargarCorrelativasDelPlan(
+            planActualizado,
+            (completadas, total) => {
+              const porcentaje =
+                (completadas / total) *
+                ControladorExtensionChrome.PORCENTAJE_COMPLETO;
+              this.mostrarPantallaDeCarga(porcentaje);
+            },
+          );
         this.datosDiagramaPrecargados = true;
         this.mostrandoDiagrama = true;
         this.renderizarPanelMetricasYDiagrama(contenedor, planConCorrelativas);
@@ -1088,9 +902,4 @@ export class ControladorExtensionChrome {
       ControladorExtensionChrome.VALOR_ORDENADO,
     );
   }
-}
-
-if (typeof window !== "undefined" && typeof document !== "undefined") {
-  const controlador = new ControladorExtensionChrome();
-  controlador.iniciar();
 }

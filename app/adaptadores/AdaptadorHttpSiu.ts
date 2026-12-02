@@ -82,10 +82,6 @@ export class AdaptadorHttpSiu implements PuertoOptativasSiu {
     return this.cacheOptativas.get(idElemento);
   }
 
-  public registrarOptativasEnCache(idElemento: string, html: string): void {
-    this.cacheOptativas.set(idElemento, html);
-  }
-
   public async obtenerHtmlOptativasPorElemento(
     idElemento: string,
   ): Promise<string> {
