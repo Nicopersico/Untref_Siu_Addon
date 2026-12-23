@@ -8,7 +8,7 @@ interface ParFilaMateria {
   filaCorrelatividad: HTMLElement | null;
 }
 
-export class ControladorExtensionChrome {
+export class ControladorExtension {
   private static readonly SELECTOR_CONTENEDOR_PLAN = "#info_plan";
   private static readonly SELECTOR_TABLA_ENCABEZADO =
     'table.encabezado, table[summary="Encabezado"]';
@@ -112,7 +112,7 @@ export class ControladorExtensionChrome {
   private obtenerContenedorPlan(): HTMLElement | null {
     return (
       document.querySelector<HTMLElement>(
-        ControladorExtensionChrome.SELECTOR_CONTENEDOR_PLAN,
+        ControladorExtension.SELECTOR_CONTENEDOR_PLAN,
       ) ?? document.body
     );
   }
@@ -121,7 +121,7 @@ export class ControladorExtensionChrome {
     contenedor: HTMLElement,
   ): Promise<void> {
     const cuerpoTablaPrincipal = contenedor.querySelector<HTMLElement>(
-      ControladorExtensionChrome.SELECTOR_TABLA_PRINCIPAL,
+      ControladorExtension.SELECTOR_TABLA_PRINCIPAL,
     );
     if (!cuerpoTablaPrincipal) {
       return;
@@ -133,7 +133,7 @@ export class ControladorExtensionChrome {
       this.obtenerAcordeonesConTablasSinOrdenar(contenedor);
     const existePanelMetricas =
       document.getElementById(
-        ControladorExtensionChrome.ID_PANEL_METRICAS,
+        ControladorExtension.ID_PANEL_METRICAS,
       ) !== null;
 
     if (
@@ -169,31 +169,31 @@ export class ControladorExtensionChrome {
 
   private mostrarPantallaDeCarga(porcentaje: number): void {
     const porcentajeEntero = Math.min(
-      ControladorExtensionChrome.PORCENTAJE_COMPLETO,
+      ControladorExtension.PORCENTAJE_COMPLETO,
       Math.max(
-        ControladorExtensionChrome.PORCENTAJE_INICIAL,
+        ControladorExtension.PORCENTAJE_INICIAL,
         Math.round(porcentaje),
       ),
     );
     const mensaje = `Cargando... ${porcentajeEntero}%`;
 
     let pantalla = document.getElementById(
-      ControladorExtensionChrome.ID_PANTALLA_CARGA,
+      ControladorExtension.ID_PANTALLA_CARGA,
     );
     if (!pantalla) {
       pantalla = document.createElement("div");
-      pantalla.id = ControladorExtensionChrome.ID_PANTALLA_CARGA;
+      pantalla.id = ControladorExtension.ID_PANTALLA_CARGA;
       pantalla.style.cssText =
         "position: fixed; inset: 0; background-color: rgba(255, 255, 255, 0.82); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Arial, sans-serif;";
       pantalla.innerHTML = `
         <div style="background-color: #ffffff; border: 1px solid #cccccc; border-radius: 8px; padding: 18px 28px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); text-align: center;">
-          <div style="font-size: 16px; font-weight: bold; color: #1a4d80;" id="${ControladorExtensionChrome.ID_TEXTO_PANTALLA_CARGA}">${mensaje}</div>
+          <div style="font-size: 16px; font-weight: bold; color: #1a4d80;" id="${ControladorExtension.ID_TEXTO_PANTALLA_CARGA}">${mensaje}</div>
         </div>
       `;
       document.body.appendChild(pantalla);
     } else {
       const texto = document.getElementById(
-        ControladorExtensionChrome.ID_TEXTO_PANTALLA_CARGA,
+        ControladorExtension.ID_TEXTO_PANTALLA_CARGA,
       );
       if (texto) {
         texto.textContent = mensaje;
@@ -204,7 +204,7 @@ export class ControladorExtensionChrome {
 
   private ocultarPantallaDeCarga(): void {
     const pantalla = document.getElementById(
-      ControladorExtensionChrome.ID_PANTALLA_CARGA,
+      ControladorExtension.ID_PANTALLA_CARGA,
     );
     if (pantalla) {
       pantalla.style.display = "none";
@@ -216,29 +216,29 @@ export class ControladorExtensionChrome {
     plan: PlanDeEstudio,
   ): void {
     const tablaEncabezado = contenedor.querySelector<HTMLElement>(
-      ControladorExtensionChrome.SELECTOR_TABLA_ENCABEZADO,
+      ControladorExtension.SELECTOR_TABLA_ENCABEZADO,
     );
     if (!tablaEncabezado || !tablaEncabezado.parentElement) {
       return;
     }
 
     let panel = document.getElementById(
-      ControladorExtensionChrome.ID_PANEL_METRICAS,
+      ControladorExtension.ID_PANEL_METRICAS,
     );
     if (!panel) {
       panel = document.createElement("div");
-      panel.id = ControladorExtensionChrome.ID_PANEL_METRICAS;
+      panel.id = ControladorExtension.ID_PANEL_METRICAS;
       tablaEncabezado.insertAdjacentElement("afterend", panel);
     }
 
     panel.innerHTML = this.construirHtmlPanelMetricas(plan);
 
     let contenedorDiagrama = document.getElementById(
-      ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA,
+      ControladorExtension.ID_CONTENEDOR_DIAGRAMA,
     );
     if (!contenedorDiagrama) {
       contenedorDiagrama = document.createElement("div");
-      contenedorDiagrama.id = ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA;
+      contenedorDiagrama.id = ControladorExtension.ID_CONTENEDOR_DIAGRAMA;
       contenedorDiagrama.style.display = this.mostrandoDiagrama
         ? "block"
         : "none";
@@ -255,17 +255,17 @@ export class ControladorExtensionChrome {
   ): void {
     const botonesInfo = Array.from(
       contenedorDiagrama.querySelectorAll<HTMLElement>(
-        `.${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}`,
+        `.${ControladorExtension.CLASE_BOTON_INFO_CORRELATIVAS}`,
       ),
     );
 
     for (const boton of botonesInfo) {
       const popover = boton.parentElement?.querySelector<HTMLElement>(
-        `.${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}`,
+        `.${ControladorExtension.CLASE_POPOVER_CORRELATIVAS}`,
       );
       const nombreMateria =
         boton.getAttribute(
-          ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA,
+          ControladorExtension.ATRIBUTO_NOMBRE_MATERIA,
         ) ?? "";
       if (!popover || nombreMateria.length === 0) {
         continue;
@@ -287,7 +287,7 @@ export class ControladorExtensionChrome {
     const correlativas = materia.obtenerCorrelativas();
 
     if (correlativas.length === 0) {
-      return `<div style="color: #666; font-weight: normal;">${ControladorExtensionChrome.TEXTO_SIN_CORRELATIVAS}</div>`;
+      return `<div style="color: #666; font-weight: normal;">${ControladorExtension.TEXTO_SIN_CORRELATIVAS}</div>`;
     }
 
     const itemsHtml = correlativas
@@ -307,7 +307,7 @@ export class ControladorExtensionChrome {
 
   private vincularEventoBotonDiagrama(contenedor: HTMLElement): void {
     const boton = document.getElementById(
-      ControladorExtensionChrome.ID_BOTON_DIAGRAMA,
+      ControladorExtension.ID_BOTON_DIAGRAMA,
     );
     if (!boton) {
       return;
@@ -321,7 +321,7 @@ export class ControladorExtensionChrome {
   private async alternarModoDiagrama(contenedor: HTMLElement): Promise<void> {
     if (!this.mostrandoDiagrama && !this.datosDiagramaPrecargados) {
       this.ejecutando = true;
-      this.mostrarPantallaDeCarga(ControladorExtensionChrome.PORCENTAJE_INICIAL);
+      this.mostrarPantallaDeCarga(ControladorExtension.PORCENTAJE_INICIAL);
       try {
         this.alHabilitarPrecargaRemota();
         const planActualizado = await this.programa.consultarPlanDeEstudio(
@@ -337,7 +337,7 @@ export class ControladorExtensionChrome {
             (completadas, total) => {
               const porcentaje =
                 (completadas / total) *
-                ControladorExtensionChrome.PORCENTAJE_COMPLETO;
+                ControladorExtension.PORCENTAJE_COMPLETO;
               this.mostrarPantallaDeCarga(porcentaje);
             },
           );
@@ -358,16 +358,16 @@ export class ControladorExtensionChrome {
 
   private aplicarVisibilidadModoDiagrama(contenedor: HTMLElement): void {
     const boton = document.getElementById(
-      ControladorExtensionChrome.ID_BOTON_DIAGRAMA,
+      ControladorExtension.ID_BOTON_DIAGRAMA,
     );
     if (boton) {
       boton.textContent = this.mostrandoDiagrama
-        ? ControladorExtensionChrome.TEXTO_BOTON_VOLVER_TABLA
-        : ControladorExtensionChrome.TEXTO_BOTON_VER_DIAGRAMA;
+        ? ControladorExtension.TEXTO_BOTON_VOLVER_TABLA
+        : ControladorExtension.TEXTO_BOTON_VER_DIAGRAMA;
     }
 
     const contenedorDiagrama = document.getElementById(
-      ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA,
+      ControladorExtension.ID_CONTENEDOR_DIAGRAMA,
     );
     if (contenedorDiagrama) {
       contenedorDiagrama.style.display = this.mostrandoDiagrama
@@ -378,8 +378,8 @@ export class ControladorExtensionChrome {
     const hijos = Array.from(contenedor.children) as HTMLElement[];
     for (const hijo of hijos) {
       if (
-        hijo.id === ControladorExtensionChrome.ID_PANEL_METRICAS ||
-        hijo.id === ControladorExtensionChrome.ID_CONTENEDOR_DIAGRAMA
+        hijo.id === ControladorExtension.ID_PANEL_METRICAS ||
+        hijo.id === ControladorExtension.ID_CONTENEDOR_DIAGRAMA
       ) {
         continue;
       }
@@ -387,11 +387,11 @@ export class ControladorExtensionChrome {
       if (this.mostrandoDiagrama) {
         if (
           !hijo.hasAttribute(
-            ControladorExtensionChrome.ATRIBUTO_DISPLAY_ORIGINAL,
+            ControladorExtension.ATRIBUTO_DISPLAY_ORIGINAL,
           )
         ) {
           hijo.setAttribute(
-            ControladorExtensionChrome.ATRIBUTO_DISPLAY_ORIGINAL,
+            ControladorExtension.ATRIBUTO_DISPLAY_ORIGINAL,
             hijo.style.display || "",
           );
         }
@@ -399,7 +399,7 @@ export class ControladorExtensionChrome {
       } else {
         const displayOriginal =
           hijo.getAttribute(
-            ControladorExtensionChrome.ATRIBUTO_DISPLAY_ORIGINAL,
+            ControladorExtension.ATRIBUTO_DISPLAY_ORIGINAL,
           ) ?? "";
         hijo.style.display = displayOriginal;
       }
@@ -416,8 +416,8 @@ export class ControladorExtensionChrome {
       plan.obtenerMateriasRegularizadas(),
     );
     const textoBoton = this.mostrandoDiagrama
-      ? ControladorExtensionChrome.TEXTO_BOTON_VOLVER_TABLA
-      : ControladorExtensionChrome.TEXTO_BOTON_VER_DIAGRAMA;
+      ? ControladorExtension.TEXTO_BOTON_VOLVER_TABLA
+      : ControladorExtension.TEXTO_BOTON_VER_DIAGRAMA;
 
     return `
       <div class="well well-small" style="margin-bottom: 15px;">
@@ -426,7 +426,7 @@ export class ControladorExtensionChrome {
             <span class="label label-success" style="font-size: 13px; padding: 6px 10px;">${resumenAprobadas}</span>
             <span class="label label-info" style="font-size: 13px; padding: 6px 10px;">${resumenRegularizadas}</span>
           </div>
-          <button id="${ControladorExtensionChrome.ID_BOTON_DIAGRAMA}" type="button" class="btn btn-primary btn-small" style="font-weight: bold;">
+          <button id="${ControladorExtension.ID_BOTON_DIAGRAMA}" type="button" class="btn btn-primary btn-small" style="font-weight: bold;">
             ${textoBoton}
           </button>
         </div>
@@ -587,8 +587,8 @@ export class ControladorExtensionChrome {
       this.construirHtmlContenidoPopoverCorrelativas(materia);
 
     return `
-      <span class="${ControladorExtensionChrome.CLASE_BOTON_INFO_CORRELATIVAS}" ${ControladorExtensionChrome.ATRIBUTO_NOMBRE_MATERIA}="${nombreEscapado}" title="Ver correlativas" style="position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: 9px; line-height: 12px; text-align: center; cursor: pointer; font-weight: bold; opacity: 0.75; user-select: none;">i</span>
-      <div class="${ControladorExtensionChrome.CLASE_POPOVER_CORRELATIVAS}" style="display: none; position: absolute; top: 18px; right: 2px; z-index: 9999; background-color: #ffffff; border: 1px solid #bbb; border-radius: 5px; padding: 6px 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.18); text-align: left; font-size: 11px; line-height: 1.35; font-weight: normal; min-width: 150px;">
+      <span class="${ControladorExtension.CLASE_BOTON_INFO_CORRELATIVAS}" ${ControladorExtension.ATRIBUTO_NOMBRE_MATERIA}="${nombreEscapado}" title="Ver correlativas" style="position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: 9px; line-height: 12px; text-align: center; cursor: pointer; font-weight: bold; opacity: 0.75; user-select: none;">i</span>
+      <div class="${ControladorExtension.CLASE_POPOVER_CORRELATIVAS}" style="display: none; position: absolute; top: 18px; right: 2px; z-index: 9999; background-color: #ffffff; border: 1px solid #bbb; border-radius: 5px; padding: 6px 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.18); text-align: left; font-size: 11px; line-height: 1.35; font-weight: normal; min-width: 150px;">
         ${htmlContenidoPopover}
       </div>
     `;
@@ -610,7 +610,7 @@ export class ControladorExtensionChrome {
     nombreBase: string;
     codigo: string;
   } {
-    const coincidencia = ControladorExtensionChrome.PATRON_NOMBRE_Y_CODIGO.exec(
+    const coincidencia = ControladorExtension.PATRON_NOMBRE_Y_CODIGO.exec(
       nombreCompleto.trim(),
     );
     if (!coincidencia) {
@@ -622,16 +622,16 @@ export class ControladorExtensionChrome {
 
     return {
       nombreBase:
-        coincidencia[ControladorExtensionChrome.INDICE_PRIMER_GRUPO].trim(),
+        coincidencia[ControladorExtension.INDICE_PRIMER_GRUPO].trim(),
       codigo:
-        coincidencia[ControladorExtensionChrome.INDICE_SEGUNDO_GRUPO].trim(),
+        coincidencia[ControladorExtension.INDICE_SEGUNDO_GRUPO].trim(),
     };
   }
 
   private agruparPalabrasPorLargoMaximo(texto: string): string[] {
     const palabras = this.unirConectoresConSiguientePalabra(
       texto
-        .split(ControladorExtensionChrome.PATRON_ESPACIOS_MULTIPLES)
+        .split(ControladorExtension.PATRON_ESPACIOS_MULTIPLES)
         .filter((palabra) => palabra.length > 0),
     );
     const lineas: string[] = [];
@@ -643,10 +643,10 @@ export class ControladorExtensionChrome {
         continue;
       }
 
-      const candidata = `${lineaActual}${ControladorExtensionChrome.ESPACIO_SIMPLE}${palabra}`;
+      const candidata = `${lineaActual}${ControladorExtension.ESPACIO_SIMPLE}${palabra}`;
       if (
         candidata.length <=
-        ControladorExtensionChrome.LARGO_MAXIMO_LINEA_TARJETA
+        ControladorExtension.LARGO_MAXIMO_LINEA_TARJETA
       ) {
         lineaActual = candidata;
       } else {
@@ -672,14 +672,14 @@ export class ControladorExtensionChrome {
       if (this.esConectorCorto(palabra)) {
         prefijoConector =
           prefijoConector.length > 0
-            ? `${prefijoConector}${ControladorExtensionChrome.ESPACIO_SIMPLE}${palabra}`
+            ? `${prefijoConector}${ControladorExtension.ESPACIO_SIMPLE}${palabra}`
             : palabra;
         continue;
       }
 
       if (prefijoConector.length > 0) {
         bloques.push(
-          `${prefijoConector}${ControladorExtensionChrome.ESPACIO_SIMPLE}${palabra}`,
+          `${prefijoConector}${ControladorExtension.ESPACIO_SIMPLE}${palabra}`,
         );
         prefijoConector = "";
       } else {
@@ -696,8 +696,8 @@ export class ControladorExtensionChrome {
 
   private esConectorCorto(palabra: string): boolean {
     return (
-      palabra.length <= ControladorExtensionChrome.LARGO_PALABRA_CONECTOR &&
-      !ControladorExtensionChrome.ROMANOS_SUFIJO.includes(palabra)
+      palabra.length <= ControladorExtension.LARGO_PALABRA_CONECTOR &&
+      !ControladorExtension.ROMANOS_SUFIJO.includes(palabra)
     );
   }
 
@@ -770,7 +770,7 @@ export class ControladorExtensionChrome {
   ): ReadonlyArray<HTMLElement> {
     const tablasAcordeones = Array.from(
       contenedor.querySelectorAll<HTMLElement>(
-        ControladorExtensionChrome.SELECTOR_TABLA_ACORDEON,
+        ControladorExtension.SELECTOR_TABLA_ACORDEON,
       ),
     );
 
@@ -785,13 +785,13 @@ export class ControladorExtensionChrome {
   ): void {
     const elementosAcordeon = Array.from(
       contenedor.querySelectorAll<HTMLElement>(
-        ControladorExtensionChrome.SELECTOR_ACORDEON,
+        ControladorExtension.SELECTOR_ACORDEON,
       ),
     );
 
     for (const elementoAcordeon of elementosAcordeon) {
       const cuerpoTabla = elementoAcordeon.querySelector<HTMLElement>(
-        ControladorExtensionChrome.SELECTOR_TABLA_ACORDEON,
+        ControladorExtension.SELECTOR_TABLA_ACORDEON,
       );
       if (!cuerpoTabla || this.estaMarcadoComoOrdenado(cuerpoTabla)) {
         continue;
@@ -813,7 +813,7 @@ export class ControladorExtensionChrome {
 
   private extraerNombreAcordeon(elementoAcordeon: HTMLElement): string {
     const enlaceTitulo = elementoAcordeon.querySelector<HTMLElement>(
-      ControladorExtensionChrome.SELECTOR_TITULO_ACORDEON,
+      ControladorExtension.SELECTOR_TITULO_ACORDEON,
     );
     return enlaceTitulo
       ? this.normalizarTexto(enlaceTitulo.textContent ?? "")
@@ -854,7 +854,7 @@ export class ControladorExtensionChrome {
   ): ReadonlyArray<ParFilaMateria> {
     const filasMateria = Array.from(
       cuerpoTabla.querySelectorAll<HTMLElement>(
-        `:scope > ${ControladorExtensionChrome.SELECTOR_FILA_MATERIA}`,
+        `:scope > ${ControladorExtension.SELECTOR_FILA_MATERIA}`,
       ),
     );
 
@@ -864,7 +864,7 @@ export class ControladorExtensionChrome {
       const esFilaCorrelatividad =
         siguienteElemento !== null &&
         siguienteElemento.classList.contains(
-          ControladorExtensionChrome.CLASE_CORRELATIVIDADES,
+          ControladorExtension.CLASE_CORRELATIVIDADES,
         );
 
       return {
@@ -878,7 +878,7 @@ export class ControladorExtensionChrome {
   private extraerNombreDeFila(filaMateria: HTMLElement): string {
     const celdas = filaMateria.querySelectorAll("td");
     const celdaNombre =
-      celdas[ControladorExtensionChrome.INDICE_CELDA_NOMBRE];
+      celdas[ControladorExtension.INDICE_CELDA_NOMBRE];
     return celdaNombre
       ? this.normalizarTexto(celdaNombre.textContent ?? "")
       : "";
@@ -887,23 +887,23 @@ export class ControladorExtensionChrome {
   private normalizarTexto(texto: string): string {
     return texto
       .replace(
-        ControladorExtensionChrome.PATRON_ESPACIOS_MULTIPLES,
-        ControladorExtensionChrome.ESPACIO_SIMPLE,
+        ControladorExtension.PATRON_ESPACIOS_MULTIPLES,
+        ControladorExtension.ESPACIO_SIMPLE,
       )
       .trim();
   }
 
   private estaMarcadoComoOrdenado(elemento: HTMLElement): boolean {
     return (
-      elemento.getAttribute(ControladorExtensionChrome.ATRIBUTO_ORDENADO) ===
-      ControladorExtensionChrome.VALOR_ORDENADO
+      elemento.getAttribute(ControladorExtension.ATRIBUTO_ORDENADO) ===
+      ControladorExtension.VALOR_ORDENADO
     );
   }
 
   private marcarComoOrdenado(elemento: HTMLElement): void {
     elemento.setAttribute(
-      ControladorExtensionChrome.ATRIBUTO_ORDENADO,
-      ControladorExtensionChrome.VALOR_ORDENADO,
+      ControladorExtension.ATRIBUTO_ORDENADO,
+      ControladorExtension.VALOR_ORDENADO,
     );
   }
 }

@@ -2,7 +2,7 @@ import { AdaptadorDomSiu } from "./adaptadores/AdaptadorDomSiu";
 import { AdaptadorHttpSiu } from "./adaptadores/AdaptadorHttpSiu";
 import { AdaptadorPlanDeEstudioSiu } from "./adaptadores/AdaptadorPlanDeEstudioSiu";
 import { RepositorioCorrelativasLocalStorage } from "./adaptadores/RepositorioCorrelativasLocalStorage";
-import { ControladorExtensionChrome } from "./controladores/ControladorExtensionChrome";
+import { ControladorExtension } from "./controladores/ControladorExtension";
 import { Programa } from "./programa";
 
 const SELECTOR_CONTENEDOR_PLAN = "#info_plan";
@@ -20,7 +20,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   const adaptadorPlan = new AdaptadorPlanDeEstudioSiu(adaptadorDom);
   const repositorioCorrelativas = new RepositorioCorrelativasLocalStorage();
   const programa = new Programa(adaptadorPlan, repositorioCorrelativas);
-  const controlador = new ControladorExtensionChrome(programa, () =>
+  const controlador = new ControladorExtension(programa, () =>
     adaptadorDom.habilitarPrecargaPorRed(),
   );
   controlador.iniciar();
