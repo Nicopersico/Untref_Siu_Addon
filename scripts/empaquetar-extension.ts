@@ -6,10 +6,12 @@ const DIRECTORIO_RAIZ = path.resolve(__dirname, "..");
 const DIRECTORIO_DIST = path.join(DIRECTORIO_RAIZ, "dist");
 const DIRECTORIO_CHROME = path.join(DIRECTORIO_DIST, "chrome");
 const DIRECTORIO_FIREFOX = path.join(DIRECTORIO_DIST, "firefox");
+const DIRECTORIO_ICONOS_ORIGEN = path.join(DIRECTORIO_RAIZ, "icons");
 const ARCHIVO_ENTRADA = path.join(DIRECTORIO_RAIZ, "app", "extension.ts");
 const ARCHIVO_MANIFEST_ORIGEN = path.join(DIRECTORIO_RAIZ, "manifest.json");
 const NOMBRE_BUNDLE = "content.js";
 const NOMBRE_MANIFEST = "manifest.json";
+const NOMBRE_CARPETA_ICONOS = "icons";
 const TARGETS_NAVEGADOR: string[] = ["chrome110", "firefox109"];
 const FORMATO_BUNDLE = "iife";
 const CODIFICACION_UTF8 = "utf8";
@@ -54,6 +56,15 @@ function construirManifestFirefox(
   };
 }
 
+function copiarIconos(directorioDestino: string): void {
+  if (!fs.existsSync(DIRECTORIO_ICONOS_ORIGEN)) {
+    return;
+  }
+
+  const destinoIconos = path.join(directorioDestino, NOMBRE_CARPETA_ICONOS);
+  fs.cpSync(DIRECTORIO_ICONOS_ORIGEN, destinoIconos, { recursive: true });
+}
+
 async function empaquetarExtension(): Promise<void> {
   prepararDirectorioLimpio(DIRECTORIO_DIST);
   fs.mkdirSync(DIRECTORIO_CHROME, { recursive: true });
@@ -76,6 +87,8 @@ async function empaquetarExtension(): Promise<void> {
   const manifestBase = leerManifestBase();
   escribirManifest(DIRECTORIO_CHROME, manifestBase);
   escribirManifest(DIRECTORIO_FIREFOX, construirManifestFirefox(manifestBase));
+  copiarIconos(DIRECTORIO_CHROME);
+  copiarIconos(DIRECTORIO_FIREFOX);
 }
 
 void empaquetarExtension();

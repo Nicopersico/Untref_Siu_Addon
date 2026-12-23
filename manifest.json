@@ -3,6 +3,11 @@
   "name": "UNTREF SIU Guaraní Addon",
   "version": "1.0.0",
   "description": "Ordena las materias del plan de estudios por año, cuatrimestre y nombre en SIU Guaraní UNTREF",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "content_scripts": [
     {
       "matches": [
